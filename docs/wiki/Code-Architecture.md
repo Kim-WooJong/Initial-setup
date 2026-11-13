@@ -344,6 +344,8 @@ The following table is the quickest map of `scripts/modules/`.
 | Module | Ownership |
 |---|---|
 | `core.nu` | Machine home/context paths and caught-error normalization |
+| `data-root.nu` | Fixed checkout-relative private settings location shared by setup and release exclusions |
+| `machine-config.nu` | Schema validation and atomic writes for the machine-local configuration |
 | `command-runtime.nu` | Checkout command-module dependency set and the generated installed command shim |
 | `subprocess.nu` | Non-interactive external-command execution contract |
 | `process-output.nu` | External output normalization |
@@ -372,6 +374,7 @@ The following table is the quickest map of `scripts/modules/`.
 | `rclone-readiness.nu` | Shared read-only encrypted-rclone push/pull readiness evaluation |
 | `rpool-install.nu` | Download/verify/install the RPool binary from GitHub releases (checksum-gated, atomic, idempotent) |
 | `ssh-key-sync.nu` | Age-encrypted sync of enrolled SSH private keys (capture/restore/verify + enrollment manifest) |
+| `wireguard-sync.nu` | Opt-in device-scoped encrypted WireGuard capture and staged restore through privileged helpers; never activates tunnels |
 | `rclone-compare.nu` | rclone.conf section/key comparison and crypt-section hashing (names and digests only) |
 | `rpool-sync.nu` | Optional rpool artifact (config + age-encrypted crypt passwords) capture/restore, legacy JSON fallback, and fingerprint integration |
 | `cloud-wins-config.nu` | Cloud-wins local control state and path invariants |
@@ -584,6 +587,7 @@ This index deliberately names every current `scripts/*.nu` file. `wiki-docs-test
 - `sync-up-local.nu`
 - `sync-up.nu`
 - `update-sync-state.nu`
+- `wireguard-config-sync.nu`
 - `write-sync-meta.nu`
 
 ### Recovery and restore
@@ -627,12 +631,14 @@ This index deliberately names every current `scripts/*.nu` file. `wiki-docs-test
 - `preflight.nu`
 - `repo-status.nu`
 - `report.nu`
+- `verify-sync.nu`
 - `version-info.nu`
 
 ### Maintenance and release
 
 - `cleanup-release-junk.nu`
 - `make-release-manifest.nu`
+- `prune-obsolete.nu`
 - `refresh-commands-main.nu`
 - `refresh-commands.nu`
 - `release.nu`
@@ -643,6 +649,7 @@ This index deliberately names every current `scripts/*.nu` file. `wiki-docs-test
 ### User operations
 
 - `apply-plan.nu`
+- `edit-identity.nu`
 - `edit-managed.nu`
 - `new-project.nu`
 - `plan.nu`
@@ -651,24 +658,36 @@ This index deliberately names every current `scripts/*.nu` file. `wiki-docs-test
 ### Validation and regression
 
 - `check-compatibility.nu`
+- `checkout-private-test.nu`
 - `diagnostics-policy-test.nu`
+- `edit-identity-test.nu`
 - `edit-managed-test.nu`
 - `entrypoint-test.nu`
 - `installer-health-test.nu`
 - `interactive-tty-policy-test.nu`
 - `lock-test.nu`
+- `migration-error-test.nu`
 - `nu-runtime-test.nu`
 - `orchestration-policy-test.nu`
+- `platform-shim-test.nu`
 - `posix-bootstrap-test.nu`
 - `process-output-test.nu`
 - `production-subprocess-policy-test.nu`
+- `prune-obsolete-test.nu`
+- `rclone-compare-test.nu`
 - `rclone-install-test.nu`
 - `refresh-commands-test.nu`
 - `command-shim-test.nu`
 - `regression-test.nu`
+- `rpool-hidden-test.nu`
+- `rpool-install-test.nu`
+- `rpool-resolver-test.nu`
+- `rpool-sync-test.nu`
+- `rpool-two-machine-test.nu`
 - `run-state-test.nu`
 - `security-self-test.nu`
 - `self-test.nu`
+- `ssh-key-sync-test.nu`
 - `subprocess-chain-test.nu`
 - `subprocess-test.nu`
 - `sync-recovery-policy-test.nu`
@@ -679,6 +698,7 @@ This index deliberately names every current `scripts/*.nu` file. `wiki-docs-test
 - `verify-all.nu`
 - `verify-plan.nu`
 - `wiki-docs-test.nu`
+- `wireguard-policy-test.nu`
 
 ### Other support
 

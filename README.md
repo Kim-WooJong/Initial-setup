@@ -1,4 +1,4 @@
-# Initial-setup v0.26.1
+# Initial-setup v0.26.2
 
 Initial-setup is a cross-platform development-environment bootstrap and configuration synchronization project for Windows, Linux, macOS, and WSL.
 
@@ -21,6 +21,8 @@ bash bootstrap.sh
 ```
 
 On Windows without Nushell, run `bootstrap.ps1` from PowerShell.
+
+For a manual, checksum-verified RPool install, run `nu --no-config-file scripts/rpool-install.nu` (latest stable). To select a published RC explicitly, use `nu --no-config-file scripts/rpool-install.nu --version v2.23.0-rc.1` (`2.23.0-rc.1` also works).
 
 ## Updating by copying a release folder
 

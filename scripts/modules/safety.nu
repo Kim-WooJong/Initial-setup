@@ -19,10 +19,23 @@ export def checked [program: string args: list label: string] {
     $result.stdout
 }
 
+# Apply an owner-only NTFS ACL, but do not abort when the filesystem cannot hold
+# one. Cloud-synced folders (Proton Drive, OneDrive, ...) and other non-NTFS
+# backends reject SetAccessControl. Secret payloads are age-encrypted, so this
+# ACL is defense-in-depth; its absence on an ACL-less filesystem must not block
+# the operation. A genuine failure still surfaces as a visible warning, and the
+# directory/file was already created by the caller.
+def soft-restrict-acl [target: path kind: string] {
+    let result = (run-command "powershell.exe" ["-NoProfile" "-NonInteractive" "-ExecutionPolicy" "Bypass" "-File" $WINDOWS_PRIVATE "-Path" $target])
+    if not $result.ok {
+        print --stderr ("[warn] Could not apply the owner-only " + $kind + " ACL to a secret path; continuing. The content is age-encrypted, so this is defense-in-depth only. The filesystem may not support NTFS ACLs (for example a cloud-synced folder such as Proton Drive).")
+    }
+}
+
 export def private-directory [dir: path] {
     mkdir $dir
     if $nu.os-info.name == "windows" {
-        checked "powershell.exe" ["-NoProfile" "-NonInteractive" "-ExecutionPolicy" "Bypass" "-File" $WINDOWS_PRIVATE "-Path" $dir] "Restrict directory ACL" | ignore
+        soft-restrict-acl $dir "directory"
     } else {
         checked "chmod" ["700" $dir] "Restrict directory permissions" | ignore
     }
@@ -30,7 +43,7 @@ export def private-directory [dir: path] {
 
 export def private-file [file: path] {
     if $nu.os-info.name == "windows" {
-        checked "powershell.exe" ["-NoProfile" "-NonInteractive" "-ExecutionPolicy" "Bypass" "-File" $WINDOWS_PRIVATE "-Path" $file] "Restrict file ACL" | ignore
+        soft-restrict-acl $file "file"
     } else {
         checked "chmod" ["600" $file] "Restrict file permissions" | ignore
     }

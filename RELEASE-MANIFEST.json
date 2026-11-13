@@ -1,6 +1,6 @@
 {
   "format": 1,
-  "version": "0.26.0",
+  "version": "0.26.2",
   "files": [
     {
       "path": ".gitattributes",
@@ -12,7 +12,7 @@
     },
     {
       "path": "CHANGELOG.md",
-      "sha256": "a19aa877d659932edf66a4b56c013883eb0a6d4cf9c43f28b75b151ab3ab51bf"
+      "sha256": "06038cee6dd853b4e924bd5a473d4ffc2317d0be2eca6960e415d0df6ba8fa85"
     },
     {
       "path": "CLOUD_WINS.md",
@@ -20,11 +20,11 @@
     },
     {
       "path": "LICENSE",
-      "sha256": "541eb476995774cd52fe4227aa84c2c550668acb566b1b0f39a9e4e0be579071"
+      "sha256": "cd1d5c155c60d52281b6b0b8b5877d47754a33ea51e5833725cb32e649ecbf96"
     },
     {
       "path": "README.md",
-      "sha256": "259d2a0a45a0c67d9bfafcf0149bf98b452258e92b0212db55a55a465f426da6"
+      "sha256": "f5dc15f494e23076e9ba16c67e94e2d3e7228bd79655a33545b7f40a4a6ee678"
     },
     {
       "path": "ROADMAP.md",
@@ -44,7 +44,7 @@
     },
     {
       "path": "VERSION",
-      "sha256": "8cbb8cbe0eca7be97a239a2dd808c0b06f9f7b9bf40b38291bdd78eced81164b"
+      "sha256": "571a0345e4957939455a4c4518d264d47cae46917a626c2852416fdb2fa417db"
     },
     {
       "path": "WIREGUARD-CONFIG-SYNC.md",
@@ -272,7 +272,7 @@
     },
     {
       "path": "scripts/cleanup-release-junk.nu",
-      "sha256": "aa942ce7019cec93acb167341fd75b2c7b282c393c5cd5af76be8658d3a545a7"
+      "sha256": "2f8421a1edaf783ec9728163ebef22a7a2af09289bf914af70a07e7173157d26"
     },
     {
       "path": "scripts/cloud-wins-build.nu",
@@ -476,7 +476,7 @@
     },
     {
       "path": "scripts/modules/dotfiles.nu",
-      "sha256": "742d99b726b79db54d661e10f7bcbc3bdbfe163b995f5caad7dd2c447e02c292"
+      "sha256": "7c080e4c3c7c072880ac506f131b237c38ed6cb63365fee58f9d138c7babdc7b"
     },
     {
       "path": "scripts/modules/git-identities.nu",
@@ -532,7 +532,7 @@
     },
     {
       "path": "scripts/modules/rpool-sync.nu",
-      "sha256": "af620b6fa1d273e5464ce47aacdddbf54cee812fdeda2519eae1828ccdbfaa8e"
+      "sha256": "cdf5aef92c337b6aff5021c5c5bf1a7d66b364599d05c77724ea6e59369488f1"
     },
     {
       "path": "scripts/modules/run-state.nu",
@@ -540,7 +540,7 @@
     },
     {
       "path": "scripts/modules/safety.nu",
-      "sha256": "88b2965048e199682f85f1530366cc2d5392f807006f512f6d5f81b43deb5bdf"
+      "sha256": "9fe0459db86b12b0ee4c436a7440ce8d91c061b74d90503be63d0bc6e1a93bb3"
     },
     {
       "path": "scripts/modules/setup-policy.nu",
@@ -572,7 +572,7 @@
     },
     {
       "path": "scripts/modules/subprocess.nu",
-      "sha256": "0ca5539dcc5f40eabf865d579f800f2ca66834eaa2749f0c42cc2510270b4d13"
+      "sha256": "f79da1e316a5968072bc3eadcec6507d5f7c5c7329e1e7e6a6befb78be0615aa"
     },
     {
       "path": "scripts/modules/sync-conflict.nu",
@@ -620,7 +620,7 @@
     },
     {
       "path": "scripts/nushell-config-dir.nu",
-      "sha256": "f1354774c205698af5b57930904ea8430affcd85cdbbad161ab9bc7f7f0bccc7"
+      "sha256": "f34aa0d0a2e4ea3418fa681e903b7f003e2798aa8e9805aacebc96cd8aafffbe"
     },
     {
       "path": "scripts/orchestration-policy-test.nu",
@@ -736,7 +736,7 @@
     },
     {
       "path": "scripts/resolve-config.nu",
-      "sha256": "7696e8724e5cbb88bd8f22f6f5e795af8f62f9858ae6de70209741695e61e25a"
+      "sha256": "55bc4c8a2b4f8c53945878eb6b2771f75e461a9c39abe0777fcc77cb0521c86c"
     },
     {
       "path": "scripts/restore-julia-environments.nu",
@@ -1060,7 +1060,7 @@
     },
     {
       "path": "tools/cloudwins/Cargo.toml",
-      "sha256": "06f49fe6bd8eef928717a39d166122a4af6dd9d4bf1dffc77852dd1f522b661a"
+      "sha256": "8c4e445fcbca4345cc21d7a49a76bd8d0e2586ea83b8f6264fd1deecf0ccca34"
     },
     {
       "path": "tools/cloudwins/src/main.rs",

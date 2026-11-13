@@ -1,5 +1,19 @@
 # Changelog
 
+## Unreleased
+
+- `rpool-install --version` accepts explicit SemVer prerelease tags such as `v2.23.0-rc.1` (leading `v` optional). The default remains the latest stable release; checksum verification, binary backups, and the running-process guard are unchanged.
+
+## 0.26.2
+
+- Windows secret-path hardening no longer aborts on filesystems without NTFS ACLs. `private-directory`/`private-file` tried to apply an owner-only ACL (`protect-secret-path.ps1`) and failed hard when the secret lived on a cloud-synced folder (e.g. a Proton Drive checkout), which `.SetAccessControl()` rejects — blocking `dotvault ssh-key add`/`add-all` and rpool secret capture on Windows. The ACL is now best-effort: on failure it warns and continues, because the payload is already age-encrypted (defense-in-depth only). A real NTFS volume still gets the owner-only ACL.
+- Release-consistency fix: `tools/cloudwins/Cargo.toml`, `cleanup-release-junk.nu` `RELEASE_VERSION`, `CHANGELOG.md` and `RELEASE-MANIFEST.json` are realigned with `VERSION` (0.26.1 had bumped `VERSION`/`README` only, so `validate-project`/cleanup reported a version mismatch).
+
+## 0.26.1
+
+- Fix `dotenv` (and `dotvault edit-identity`) hanging the terminal on Windows. `run-command --live` captured the child's stdout through `tee`/`complete`, so a TUI editor (nvim) could not attach to the real terminal and froze with Ctrl+C unresponsive. New `run-command --interactive` mode runs the editor attached to the terminal with no capture.
+- `rpool-local-hash` tolerates a failing rpool `export`. rpool 2.14+ refuses to export without an `rclone.conf`, which a fresh machine lacks until the same pull restores it; the sync fingerprint now falls back to a stable marker instead of aborting the whole sync.
+
 ## 0.26.0
 
 - Add `.gitattributes` enforcing LF line endings for text/shell/nu files (CRLF only for `*.ps1`/`*.bat`). A Windows `git` checkout with `core.autocrlf=true` had rewritten `*.sh`/`*.nu` to CRLF, which synced to macOS and broke `/bin/sh` (acquire-operation-lock.sh "syntax error near unexpected token ')'", LOCK_CREATE_FAILED) and desynced manifest hashes. Now every checkout keeps LF regardless of platform.

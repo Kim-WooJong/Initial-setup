@@ -13,7 +13,7 @@ New interactive workflows should use `dotctl`. The default surface is intentiona
 | `dotctl sync` | Run one configured automatic-sync cycle. |
 | `dotctl config` | Edit the machine configuration. |
 | `dotctl doctor` | Diagnose installation, configuration, schema, provider, and encrypted-rclone readiness. |
-| `rpool-install` | Install/update the RPool binary from its public GitHub releases into `~/.cargo/bin` (checksum-verified). `--version vX.Y.Z` (default latest), `--check` to compare only. Manual, no auto-update. |
+| `rpool-install` | Install/update the RPool binary from its public GitHub releases into `~/.cargo/bin` (checksum-verified). `--version vX.Y.Z` or an explicit prerelease such as `--version v2.23.0-rc.1` (leading `v` optional; default: latest stable release), `--check` to compare only. Manual, no auto-update. |
 | `dotvault ssh-key add-all` | Enroll every private key found in `~/.ssh` at once (skips `.pub`, certs, `config`, `known_hosts`, PuTTY `.ppk`); idempotent. |
 | `dotvault ssh-key add <name>` | Enroll an SSH private key (`~/.ssh/<name>`): encrypt it to the vault recipients and add it to the synced manifest. `dotpush` publishes it. |
 | `dotvault ssh-key remove <name>` | Stop syncing an SSH key (keeps the local key in `~/.ssh`). |

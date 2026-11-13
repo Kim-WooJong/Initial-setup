@@ -93,7 +93,7 @@ export def resolve-tag [requested: string] {
         $tag
     } else {
         let tag = (if ($requested | str starts-with "v") { $requested } else { "v" + $requested })
-        if not ($tag =~ '^v[0-9]+\.[0-9]+\.[0-9]+$') { error make {msg: ("Invalid --version: " + $requested + ". Use vX.Y.Z.")} }
+        if not ($tag =~ '^v[0-9]+\.[0-9]+\.[0-9]+(?:-(?:0|[1-9][0-9]*|[0-9]*[A-Za-z-][0-9A-Za-z-]*)(?:\.(?:0|[1-9][0-9]*|[0-9]*[A-Za-z-][0-9A-Za-z-]*))*)?\z') { error make {msg: ("Invalid --version: " + $requested + ". Use vX.Y.Z or vX.Y.Z-rc.1 (leading v optional).")} }
         http-json ((api-base) + "/releases/tags/" + $tag) | ignore
         $tag
     }
