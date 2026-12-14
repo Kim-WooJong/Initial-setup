@@ -28,6 +28,19 @@ export def nu-home [] {
     }
 }
 
+export def encrypted-sync-policy [] { (nu-home) | path join ".config" "dotfiles" "sealed-sync.json" }
+
+export def encrypted-sync-configured [] {
+    let policy = (encrypted-sync-policy)
+    let marker = (($policy | into string) + ".required")
+    ($policy | path exists) or (($policy | path type) == "symlink") or ($marker | path exists) or (($marker | path type) == "symlink")
+}
+
+# Recognize canonical local files and chezmoi source-name variants before any payload read.
+export def machine-local-settings-name [name: string] {
+    $name =~ '(?i)^(?:(?:dot|private|readonly|empty|exact|create|modify|remove|symlink|encrypted|executable)_)*\.?((?:gitconfig\.)?local\.nu|config\.local(?:\.nuon)?|gitconfig\.local|local\.nuon|config\.nuon|sealed-sync\.json(?:\.required)?)(?:\.tmpl)?$'
+}
+
 export def machine-config-path [] {
     (nu-home) | path join ".config" "dotfiles" "config.nuon"
 }

@@ -8,6 +8,8 @@ const WIREGUARD = path self ./modules/wireguard-sync.nu
 use $WIREGUARD [capture-wireguard]
 const SSH_KEYS = path self ./modules/ssh-key-sync.nu
 use $SSH_KEYS [capture-ssh-keys]
+const PROVIDER = path self ./modules/sync-provider.nu
+use $PROVIDER [workspace-manifest]
 use $SUBPROCESS [run-command command-failure-message]
 use $CONSOLE [print-info print-ok print-warn print-status]
 
@@ -58,6 +60,9 @@ def main [] {
             msg: ("Private data root unavailable: " + ($data_root | into string))
         }
     }
+
+    # Reject accidentally managed machine-local config before any capture/re-add.
+    workspace-manifest $data_root | ignore
 
     if $context.maintenance.snapshots_enabled {
         run-script $tools_root "create-snapshot.nu" "--label" "pre-push" "--quiet"

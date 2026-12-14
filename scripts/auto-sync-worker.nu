@@ -1,12 +1,16 @@
 #!/usr/bin/env nu
 const CORE = path self ./modules/core.nu
-use $CORE [nu-home try-machine-context]
+use $CORE [nu-home try-machine-context encrypted-sync-configured encrypted-sync-policy]
 const CLOUD_CONFIG = path self ./modules/cloud-wins-config.nu
 use $CLOUD_CONFIG [cloud-mode-active]
 const SUBPROCESS = path self ./modules/subprocess.nu
 const SYNC_STATE = path self ./modules/sync-state.nu
 use $SUBPROCESS [run-command command-failure-message]
 use $SYNC_STATE [sync-state-file read-sync-state]
+const LATEST = path self ./modules/sync-latest.nu
+const PROVIDER = path self ./modules/sync-provider.nu
+use $LATEST [local-components]
+use $PROVIDER [load-provider]
 
 const TOOLS_ROOT = path self ..
 
@@ -152,6 +156,14 @@ def main [] {
         return
     }
 
+    if (encrypted-sync-configured) {
+        if not ($context.sync.auto_push? | default false) { return }
+        let script = ($TOOLS_ROOT | path join "scripts" "sealed-sync.py")
+        let result = (run-command "python3" [$script "--policy" (encrypted-sync-policy) "scheduled"])
+        if not $result.ok { error make {msg: "Encrypted scheduled backup stopped; run dotctl encrypted status. No legacy sync was attempted."} }
+        return
+    }
+
     let data_root = ($context.data_root | path expand)
 
     if not ($data_root | path exists) {
@@ -168,9 +180,24 @@ def main [] {
     }
 
     let state = (read-sync-state $state_path)
+    if $state.latest? != null and (load-provider).kind == 'directory' {
+        let components = (local-components)
+        let cloud = (fingerprint 'cloud')
+        if $components == $state.latest.local and $cloud == $state.cloud_hash {return}
+        wait-stable $context.sync.stability_delay_seconds
+        let script = ($TOOLS_ROOT | path join scripts sync-transport.nu)
+        let result = (run-command $nu.current-exe ['--no-config-file' $script 'sync'])
+        if not $result.ok {
+            let reason = ('Latest-setting reconciliation stopped: ' + ($result.diagnostic? | default 'Review independent changes with dotresolve.'))
+            if $reason =~ 'LATEST_CONFLICT|SSH key choice required|Both local and incoming SSH' {
+                write-conflict $context $reason $state.local_hash (fingerprint 'local') $state.cloud_hash (fingerprint 'cloud')
+            } else {log 'WARN' $reason}
+        } else if ($result.stdout | str contains 'LATEST_DIRECTION_DISABLED') {log 'INFO' 'Latest direction is disabled; no synchronization or baseline update was performed.'} else {log 'INFO' 'Latest setting changes synchronized or converged baseline adopted.'}
+        return
+    }
     let current_local = (fingerprint "local")
     let current_cloud = (fingerprint "cloud")
-    let local_changed = ($current_local != $state.local_hash)
+    let local_changed = ($current_local != $state.local_hash) or ($state.latest?.local? != null and (local-components) != $state.latest.local)
     let cloud_changed = ($current_cloud != $state.cloud_hash)
 
     if not $local_changed and not $cloud_changed {

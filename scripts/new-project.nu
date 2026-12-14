@@ -2,6 +2,8 @@
 
 const SUBPROCESS = path self ./modules/subprocess.nu
 use $SUBPROCESS [run-command command-failure-message]
+const MACHINE_CONFIG = path self ./modules/machine-config.nu
+use $MACHINE_CONFIG [work-folder]
 
 def project-path [
     base: string
@@ -9,7 +11,7 @@ def project-path [
 ] {
     let root = (
         if ($base | is-empty) {
-            $env.PWD
+            (work-folder "default") | default $env.PWD
         } else {
             $base | path expand
         }

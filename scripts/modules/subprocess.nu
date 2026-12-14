@@ -9,6 +9,7 @@ export def run-command [
     program: string
     args: list = []
     --sensitive
+    --raw-stdout # Preserve exact bytes for in-memory secret hashes, never diagnostics.
     --live
     --interactive # Attach the child to the real terminal (no capture). Required
                   # for full-screen TUIs such as editors: capturing their output
@@ -36,7 +37,7 @@ export def run-command [
         {
             launched: true
             exit_code: ($result.exit_code? | default 1)
-            stdout: ($result.stdout? | output-text)
+            stdout: (if $raw_stdout { $result.stdout? | default "" } else { $result.stdout? | output-text })
             stderr: ($result.stderr? | output-text)
             launch_error: ""
         }

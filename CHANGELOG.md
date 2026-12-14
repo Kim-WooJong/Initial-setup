@@ -1,6 +1,17 @@
 # Changelog
 
-## Unreleased
+## 0.27.0
+
+Candidate — not published.
+
+- Keep named work-folder paths under `config.local.work_folders`. A local entry overrides the shared default; cloud payloads, discovery and restore exclude the machine-local paths, without adding a device backup.
+
+- Add opt-in whole-payload age snapshots through `dotctl encrypted`, with scoped SSH/rclone discovery, device-specific recovery, a read-only migration preview, immutable revisions, and no automatic live restore. Existing aliases retain legacy behavior on unenrolled hosts; enrolled hosts use encrypted backup for `dotctl sync`.
+
+- Synchronize proven latest directory-provider changes using component baselines and unique revision ancestry, not file/export timestamps. Exact convergence can advance the baseline without reapplying settings; independent edits remain explicit choices. Protected files are tracked even with their feature disabled, and provider/staging races fail closed.
+- Add `dotvault ssh-key candidates` and selected enrollment (`select --names name1,name2`, interactive selection, and dry-run). Registered key rotation remains automatic; explicit same-name replacement uses `add NAME --overwrite` with verified encrypted backups. Unselected keys are not enrolled.
+- Prevent stale-peer/fresh same-name SSH keys from silently replacing published keys. SSH receive batches pre-stage pairs, enforce plaintext ACLs, retain private/public recovery copies, and roll back committed pairs on failure. Verification compares exact secret bytes in memory.
+- Expose `dotctl push --local-wins` as the explicit reviewed direction for ambiguous local-authoritative replacement. Existing operational conflicts require review after all participating PCs are upgraded; this source change does not deploy or resolve them automatically.
 
 - `rpool-install --version` accepts explicit SemVer prerelease tags such as `v2.23.0-rc.1` (leading `v` optional). The default remains the latest stable release; checksum verification, binary backups, and the running-process guard are unchanged.
 

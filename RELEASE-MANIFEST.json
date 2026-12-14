@@ -1,6 +1,6 @@
 {
   "format": 1,
-  "version": "0.26.2",
+  "version": "0.27.0",
   "files": [
     {
       "path": ".gitattributes",
@@ -12,7 +12,7 @@
     },
     {
       "path": "CHANGELOG.md",
-      "sha256": "06038cee6dd853b4e924bd5a473d4ffc2317d0be2eca6960e415d0df6ba8fa85"
+      "sha256": "cba69d612ed9044d871553921443053c877b86b42bc617ffb00ac54fe34fc0b7"
     },
     {
       "path": "CLOUD_WINS.md",
@@ -24,7 +24,7 @@
     },
     {
       "path": "README.md",
-      "sha256": "f5dc15f494e23076e9ba16c67e94e2d3e7228bd79655a33545b7f40a4a6ee678"
+      "sha256": "51142fc351690fb2174d0df4fbb3d05e91310790634583fd660d8926486bee69"
     },
     {
       "path": "ROADMAP.md",
@@ -39,12 +39,16 @@
       "sha256": "f0b5c2c2211c8d67ed15e75e656c7862d086e9245420892a7de62cd9ec582a06"
     },
     {
+      "path": "SEALED-SETTINGS.md",
+      "sha256": "49ce8c702e8140bb8da8780f4f21511a0e587fddc82f679f05242810bf375a02"
+    },
+    {
       "path": "START_HERE.md",
       "sha256": "f9d146616de3a268a7c74e153959f6c6fb0920e14cd4ad8edf840e87e7283bf0"
     },
     {
       "path": "VERSION",
-      "sha256": "571a0345e4957939455a4c4518d264d47cae46917a626c2852416fdb2fa417db"
+      "sha256": "8056838d30429d7dff5aab40c0cbae02afaa75c7016b6cc9cd586563d31bea17"
     },
     {
       "path": "WIREGUARD-CONFIG-SYNC.md",
@@ -88,11 +92,11 @@
     },
     {
       "path": "docs/wiki/Code-Architecture.md",
-      "sha256": "2501f8e7746819670f7aee2c0fb31b9ba28b6f8a668f069797a90d27d8ca6062"
+      "sha256": "7d74b3435ec52d1c0cbf9a50de6bff23974241771bc09e6ec2f652a2915704ab"
     },
     {
       "path": "docs/wiki/Command-Reference.md",
-      "sha256": "96acf44ef60f06d429875c479d4cc73160e882827981d147abd5d72bf379bd2a"
+      "sha256": "c30c646dc6effbcb42252d77f8c155e1c56621916608b35a347437a67f1f0574"
     },
     {
       "path": "docs/wiki/Development-and-Testing.md",
@@ -128,7 +132,7 @@
     },
     {
       "path": "docs/wiki/Synchronization.md",
-      "sha256": "31e7661023e4eea9c46b2f6d7af6aec4a30c4b75f6f84c51c3d82830b465393e"
+      "sha256": "478259208b5663066f389fae06d735e1fc36e81bedbce7d530f79a243f3c8edf"
     },
     {
       "path": "docs/wiki/Troubleshooting.md",
@@ -212,7 +216,7 @@
     },
     {
       "path": "scripts/auto-sync-worker.nu",
-      "sha256": "885f8cb9cca0cd8b963c82be3a1d44c251adffe31a57b1aa7bd76e535215ef49"
+      "sha256": "d9a0ff228401a9d14224b8230d37d003da5f6d98396c49ed0da0931a63273126"
     },
     {
       "path": "scripts/auto-sync.nu",
@@ -224,7 +228,7 @@
     },
     {
       "path": "scripts/backup-local-config.nu",
-      "sha256": "1185b0113feb2e55bda516ae136b575043779cf39b0dd7b5f318fb8771674fae"
+      "sha256": "9d8d82db6c946260b8144b98e2c9a3f3cfe3b0fe3212245cbb4c15bf91217eef"
     },
     {
       "path": "scripts/capture-julia-environments.nu",
@@ -272,7 +276,7 @@
     },
     {
       "path": "scripts/cleanup-release-junk.nu",
-      "sha256": "2f8421a1edaf783ec9728163ebef22a7a2af09289bf914af70a07e7173157d26"
+      "sha256": "63bb3e1388ceb8abd80edd609d2cf266fa711fa4c571a0973f465d53f6d549c8"
     },
     {
       "path": "scripts/cloud-wins-build.nu",
@@ -464,7 +468,7 @@
     },
     {
       "path": "scripts/modules/core.nu",
-      "sha256": "e95c305af5eef21ea8694c45245ad060296d284c2e86f58b8890e823ac27a52f"
+      "sha256": "acfdc1af2b029520754bffba2d4722d125db8058398336428e69a7d75311e711"
     },
     {
       "path": "scripts/modules/data-root.nu",
@@ -476,7 +480,7 @@
     },
     {
       "path": "scripts/modules/dotfiles.nu",
-      "sha256": "7c080e4c3c7c072880ac506f131b237c38ed6cb63365fee58f9d138c7babdc7b"
+      "sha256": "82bc8468e3c74d6b751e840990d3ea4972df8a425709ad0c4d1df755f45239de"
     },
     {
       "path": "scripts/modules/git-identities.nu",
@@ -488,7 +492,7 @@
     },
     {
       "path": "scripts/modules/machine-config.nu",
-      "sha256": "b492d341bd2e4c7fa135928ea7fd80ff6e5192269e90c400150c2939bd76ea50"
+      "sha256": "7aa4c305b62e6324d970325241232314293775c8c30bdc2d364ebf9c1a9dca87"
     },
     {
       "path": "scripts/modules/nu-runtime.nu",
@@ -528,7 +532,7 @@
     },
     {
       "path": "scripts/modules/rpool-install.nu",
-      "sha256": "3eeae508aa4932e043c0675cc28ae949ea7625058d9cedca108a821d60773351"
+      "sha256": "e0f1af1704645c83d5d19af8ddcaee1c77f53f2adb06dccf0e7504f34cfee20a"
     },
     {
       "path": "scripts/modules/rpool-sync.nu",
@@ -540,7 +544,7 @@
     },
     {
       "path": "scripts/modules/safety.nu",
-      "sha256": "9fe0459db86b12b0ee4c436a7440ce8d91c061b74d90503be63d0bc6e1a93bb3"
+      "sha256": "0c6c16f3e0c3267654aac68042b263be31c91a2c22919152fc1a6c601134e276"
     },
     {
       "path": "scripts/modules/setup-policy.nu",
@@ -552,7 +556,7 @@
     },
     {
       "path": "scripts/modules/ssh-key-sync.nu",
-      "sha256": "792f806c873ed14901c923967166d0b531d7c8ea3177c3692c63cc44bd2206d8"
+      "sha256": "2c59696c8210a7632701a2decd0a1c9da26d3151c01440dc9e045a06fd9de175"
     },
     {
       "path": "scripts/modules/ssh-keys.nu",
@@ -572,19 +576,23 @@
     },
     {
       "path": "scripts/modules/subprocess.nu",
-      "sha256": "f79da1e316a5968072bc3eadcec6507d5f7c5c7329e1e7e6a6befb78be0615aa"
+      "sha256": "053292744780faa08361715dca2680c94780ebcbd9979827750bea2500cb64a3"
     },
     {
       "path": "scripts/modules/sync-conflict.nu",
       "sha256": "9dd3729ad7e661bd2567e72b0228ba612089e90b29b7d47ed96f2b3d7deefd96"
     },
     {
+      "path": "scripts/modules/sync-latest.nu",
+      "sha256": "7b6572144e4109a681833afab5c3c7fc6ea636e52f4e07f3042f616ef54444b7"
+    },
+    {
       "path": "scripts/modules/sync-local-guard.nu",
-      "sha256": "1a0f5017f87a73f9a7fd265b2e348ab6b3c437c006b523f3c9e65c00a8d57956"
+      "sha256": "0f6b3a18af9b8115d8d8f1fe65a473482424997b690134999131d9e30b91bb41"
     },
     {
       "path": "scripts/modules/sync-provider.nu",
-      "sha256": "869d9ba3c594f7aa4c2002fbdc45c8693d2afa83bb185cd25335df6fb4b254ab"
+      "sha256": "9e38e06f04849e82d1b9721e80cbf0358ff098c4c61a1aa6f62e00d37c7e9295"
     },
     {
       "path": "scripts/modules/sync-state.nu",
@@ -612,7 +620,7 @@
     },
     {
       "path": "scripts/new-project.nu",
-      "sha256": "e4ede6b03b2d47e8be08e37353d02e2bd0d19602e16cc19661daa59147ae7910"
+      "sha256": "ae3f2203dd22da2dde19030bc35c2173a35915eed951d14140039e40c5802671"
     },
     {
       "path": "scripts/nu-runtime-test.nu",
@@ -760,7 +768,7 @@
     },
     {
       "path": "scripts/rollback.nu",
-      "sha256": "212e5b50b8fab75009758ee894a7972fda42c6eeb897b047b1e8a8f78f0b4470"
+      "sha256": "5a1fc4df0e187a82d75a9b486479800ded10a7db32c37804ab27e582b6971487"
     },
     {
       "path": "scripts/rpool-config-sync.nu",
@@ -788,7 +796,7 @@
     },
     {
       "path": "scripts/rpool-two-machine-test.nu",
-      "sha256": "d63fa5d4aa6ec268ba762b91b53ceaa1f29a508ac54f8923a5489ca0ea5d783c"
+      "sha256": "e63669e46d4adff290fefc50c2842392d92771a074a7bdaf03a3fc99416e157c"
     },
     {
       "path": "scripts/run-control.nu",
@@ -807,8 +815,12 @@
       "sha256": "93773c0375df8b318fc983bb762ee1e0fe01f53f55ea5149598bc28a07561b25"
     },
     {
+      "path": "scripts/sealed-sync.py",
+      "sha256": "4e6fb1780c6c0192ab8f9ecd0b444aa44a9e713b612824de71a860e0210b06a9"
+    },
+    {
       "path": "scripts/secret-vault.nu",
-      "sha256": "69cde22e86afb26a4d338a739ea06670689f1457ab24b9e98816222970b39d2a"
+      "sha256": "f86e5a2d9ced0fb8cc526b53565c6c8110571238709475353dd85a438b9f369c"
     },
     {
       "path": "scripts/security-self-test.nu",
@@ -864,7 +876,7 @@
     },
     {
       "path": "scripts/ssh-key-sync-test.nu",
-      "sha256": "c65ec26aa2d39271f4ece47c2b81d566783928059097fd2795c44fc6dbc6260d"
+      "sha256": "e13f17e2331f92d92bb5cbdcc17fbaeef2d18ddbe1facda2f6ee550d4ee6c611"
     },
     {
       "path": "scripts/subprocess-chain-test.nu",
@@ -880,7 +892,7 @@
     },
     {
       "path": "scripts/sync-down-local.nu",
-      "sha256": "da8f1eec200920b2c5a251cff5530bd8a64d18ab796b5d3386d3609383e1c7a5"
+      "sha256": "4be7f894d740d9da9f5006c4209927f8f10ad5f0572a10123933846ed7014f7e"
     },
     {
       "path": "scripts/sync-down.nu",
@@ -888,7 +900,11 @@
     },
     {
       "path": "scripts/sync-fingerprint.nu",
-      "sha256": "0e06f9d3ba2133a22363fb072e85999bafbbdce8d0c87d0656a0cd9865253fc9"
+      "sha256": "d5e5ee8b98f80eea9d416b6e4e97d049d18b493340a65f085a64b87d0e86aa05"
+    },
+    {
+      "path": "scripts/sync-latest-test.nu",
+      "sha256": "fbc7e71eece4e76f7544e4ec2504e02dbd8de194fb1d93f5e02bce4279416b9b"
     },
     {
       "path": "scripts/sync-recovery-policy-test.nu",
@@ -896,15 +912,15 @@
     },
     {
       "path": "scripts/sync-transport-main.nu",
-      "sha256": "c26110cdcb50a62f6c024243afda4d4dfa5c4cfe25faa65a252c9b4659b3f7ee"
+      "sha256": "e3ba154ac1269c85a5f004d1d67ab1af7f9650a8085f89eb1bc33bef80c1b589"
     },
     {
       "path": "scripts/sync-transport.nu",
-      "sha256": "8922c9358758d5d253e5a204983d9063bda9059aa13b06fac3c85fb1d4c42107"
+      "sha256": "3d67eabe1100acb78f92b5f9310ffd541054d26db532c8b5e84a7b5a17544c21"
     },
     {
       "path": "scripts/sync-up-local.nu",
-      "sha256": "5f29fcdd29e02b3cfe2967b2f6a6c4cdeb99ff7248b8c09fda9e8f61a3db7b97"
+      "sha256": "bff583680d99829e6914d63665eac574bc5ac187a9ae7adb2475017603fe692c"
     },
     {
       "path": "scripts/sync-up.nu",
@@ -919,6 +935,10 @@
       "sha256": "a99838e0751fa3a666244cd4d08dffbde9228417d547d9d82322543565b03a0e"
     },
     {
+      "path": "scripts/tests/sealed-sync-test.py",
+      "sha256": "9436349aa1b4d7547ff4c296e24d432678b5a246aab7941a9cde23b3a2561c55"
+    },
+    {
       "path": "scripts/toolchain-state.nu",
       "sha256": "f18365081edf62720bcb256b661c911225144bd0e226c8063fd7cdcc5728c765"
     },
@@ -928,7 +948,7 @@
     },
     {
       "path": "scripts/update-sync-state.nu",
-      "sha256": "0b6c213455079af961e34a0f848186f0cc0b1a220c226fe872a10a57649a2886"
+      "sha256": "2d517b9346e683d89b49174b3fcc526ba4544a015b8c3951f8176de426b10166"
     },
     {
       "path": "scripts/update.nu",
@@ -948,7 +968,7 @@
     },
     {
       "path": "scripts/verify-all.nu",
-      "sha256": "b19b18fcad7db8f83f0892f88bad9af908aa75e6b5f311a52756b58d3b962f10"
+      "sha256": "28af1a861a8d1929f453e0f6702c9e6971f4fc5e9f75bfdca8c2f0d3fe1b8126"
     },
     {
       "path": "scripts/verify-plan.nu",
@@ -1008,11 +1028,11 @@
     },
     {
       "path": "scripts/write-sync-meta.nu",
-      "sha256": "3c59bb10abfa680ed601b534100744ec53c19c8b7325616e75654f5c6dc3b7ce"
+      "sha256": "b0c011dc2cbc0b626a3a4cbf28dbd7ab0bed0c21a62db8b16683484f143a2a39"
     },
     {
       "path": "setup-main.nu",
-      "sha256": "874ae8f7a7f826407198c5ded9286112c04acdc0982328543569931a08d3ade1"
+      "sha256": "e864a6763a3c47180d20f7fcc6ce05f9aba8f72e7f4a0bb0b269e43d573dabe9"
     },
     {
       "path": "setup.nu",
@@ -1060,7 +1080,7 @@
     },
     {
       "path": "tools/cloudwins/Cargo.toml",
-      "sha256": "8c4e445fcbca4345cc21d7a49a76bd8d0e2586ea83b8f6264fd1deecf0ccca34"
+      "sha256": "b34da2992379cce2b8408c0862b654c995c51fd3cec93a964243c55f26e901e6"
     },
     {
       "path": "tools/cloudwins/src/main.rs",

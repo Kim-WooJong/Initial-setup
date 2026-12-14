@@ -1,5 +1,9 @@
 const CORE = path self ./core.nu
-use $CORE [nu-home machine-context]
+use $CORE [nu-home machine-context encrypted-sync-configured encrypted-sync-policy]
+const MACHINE_CONFIG = path self ./machine-config.nu
+use $MACHINE_CONFIG [work-folder set-work-folder]
+const CLOUD_SETTINGS = path self ./cloud-wins-config.nu
+use $CLOUD_SETTINGS [cloud-mode-active]
 # ============================================================
 # Initial-setup Nushell convenience commands.
 # ============================================================
@@ -306,13 +310,15 @@ def cmd-diff [] {
 export def dotdiff [] { cmd-diff }
 
 # Publish the current private source through the configured synchronization path.
-def cmd-push [] {
+def cmd-push [--local-wins] {
     let exe = $nu.current-exe
-    ^$exe --no-config-file (tool-script "sync-up.nu") --manual
+    mut args = ['--manual']
+    if $local_wins {$args = ($args | append '--local-wins')}
+    ^$exe --no-config-file (tool-script "sync-up.nu") ...$args
 }
 
 # Compatibility wrapper. Prefer `dotctl push`.
-export def dotpush [] { cmd-push }
+export def dotpush [--local-wins] { cmd-push --local-wins=$local_wins }
 
 # Pull private/provider state to this machine with explicit conflict and backup controls.
 def cmd-pull [
@@ -423,6 +429,7 @@ export def dotresolve [
 
 # Run one automatic synchronization cycle using the configured sync policy.
 def cmd-sync [] {
+    if (encrypted-sync-configured) { return (sealed-command backup ["--execute"]) }
     ^$nu.current-exe --no-config-file (tool-script "auto-sync.nu")
 }
 
@@ -1073,7 +1080,8 @@ export def dotctl [] {
     print-command "dotctl update                  # guarded maintenance"
     print ""
     print-text "info" "Recovery / configuration"
-    print-command "dotctl backup                  # create a private-source snapshot"
+    print-command "dotctl encrypted               # age-encrypted settings: preview, backup, and restore"
+    print-command "dotctl backup                  # legacy local snapshot of the private source"
     print-command "dotctl restore --list          # list/restore snapshots"
     print-command "dotctl preflight --diff        # review before changing state"
     print-command "dotctl config rclone           # encrypted rclone readiness/capture/restore"
@@ -1092,7 +1100,7 @@ export def "dotctl status" [] { cmd-status }
 export def "dotctl diff" [] { cmd-diff }
 
 # Publish local configuration, including an encrypted rclone.conf when enabled.
-export def "dotctl push" [] { cmd-push }
+export def "dotctl push" [--local-wins] { cmd-push --local-wins=$local_wins }
 
 # Pull private configuration, including authenticated rclone.conf restore.
 # A verified local backup is created automatically by the pull transport before
@@ -1121,11 +1129,87 @@ export def "dotctl restore" [--list --snapshot: string@complete-snapshots = ""] 
     cmd-restore --list=$list --snapshot $snapshot
 }
 
+# The sealed workflow is separate from the existing live/legacy transports.
+def sealed-command [action: string args: list<string>] {
+    let policy = (encrypted-sync-policy)
+    let result = (run-command "python3" ([ (tool-script "sealed-sync.py") "--policy" $policy $action ] | append $args))
+    if not $result.ok {
+        let diagnostic = if $result.launched { (try { $result.stderr | from json | get error } catch { "Encrypted sync failed." }) } else { "Python 3.9+ is required for encrypted sync." }
+        error make {msg: ($diagnostic | default --empty "Encrypted sync failed.")}
+    }
+    print ($result.stdout | str trim)
+}
+
+# Sealed settings snapshots, not live apply or a legacy private-source snapshot.
+export def "dotctl encrypted" [] {
+    print "Encrypted settings: configure, status, preview, backup, migrate, adopt, restore, automation."
+    print "Preview is read-only. Backup/migrate/restore require --execute to write."
+    print "Restore stages files in a new local folder; it does not overwrite live settings."
+}
+
+export def "dotctl encrypted configure" [--store: string --identity: string --recipient: string --device: string --settings: string --ssh --rclone] {
+    if ([$store $identity $recipient $device] | any {|v| $v == null or ($v | is-empty) }) {
+        error make {msg: "Pass --store, --identity, --recipient, and --device to approve the encrypted store and device."}
+    }
+    mut args = ["--store" $store "--identity" $identity "--recipient" $recipient "--device" $device]
+    if $settings != null { $args = ($args | append ["--settings" $settings]) }
+    if $ssh { $args = ($args | append "--ssh") }
+    if $rclone { $args = ($args | append "--rclone") }
+    sealed-command configure $args
+}
+
+export def "dotctl encrypted status" [] { sealed-command status [] }
+
+export def "dotctl encrypted automation" [mode: string] {
+    if $mode == "enable" {
+        let config = (machine-context)
+        if (cloud-mode-active) or not ($config.sync.enabled? | default false) or not ($config.sync.auto_push? | default false) {
+            error make {msg: "Scheduled encrypted backup requires existing sync and auto_push enabled, with Cloud-wins inactive. No scheduling setting was changed."}
+        }
+    }
+    sealed-command automation [$mode]
+}
+
+export def "dotctl encrypted preview" [--names] {
+    sealed-command preview (if $names { ["--names"] } else { [] })
+}
+
+export def "dotctl encrypted backup" [--execute] {
+    sealed-command backup (if $execute { ["--execute"] } else { [] })
+}
+
+export def "dotctl encrypted migrate" [--execute] {
+    sealed-command migrate (if $execute { ["--execute"] } else { [] })
+}
+
+export def "dotctl encrypted adopt" [--head: string] {
+    if $head == null { error make {msg: "Pass the explicitly reviewed revision using --head."} }
+    sealed-command adopt ["--head" $head]
+}
+
+export def "dotctl encrypted restore" [--destination: string --device: string --revision: string --legacy-secrets --execute] {
+    if $destination == null { error make {msg: "Pass --destination with a new local directory."} }
+    mut args = ["--destination" $destination]
+    if $device != null { $args = ($args | append ["--device" $device]) }
+    if $revision != null { $args = ($args | append ["--revision" $revision]) }
+    if $legacy_secrets { $args = ($args | append "--legacy-secrets") }
+    if $execute { $args = ($args | append "--execute") }
+    sealed-command restore $args
+}
+
 # Edit the machine configuration.
 export def "dotctl config" [] { cmd-config }
 
 # Edit machine-local Nushell overrides.
 export def "dotctl config local" [] { cmd-config-local }
+
+# Resolve a work folder without copying its path into shared settings.
+export def "dotctl config local work-folder" [name: string = "default" --set: string] {
+    if $set != null { return (set-work-folder $name $set) }
+    let folder = (work-folder $name)
+    if $folder == null { error make {msg: "No local value or shared default for that work folder."} }
+    $folder
+}
 
 # Edit machine-local shell secrets.
 export def "dotctl config secrets" [] { cmd-config-secrets }
@@ -1239,8 +1323,25 @@ export def "rpool-install" [--version: string = "" --check] {
 }
 
 # Enroll / unenroll / list SSH private keys that are age-encrypted and synced.
-export def "dotvault ssh-key add" [name: string] {
-    ^$nu.current-exe --no-config-file (tool-script "secret-vault.nu") ssh-key-add $name
+export def "dotvault ssh-key add" [name: string --overwrite --dry-run] {
+    mut args = ['ssh-key-add' $name]
+    if $overwrite {$args = ($args | append '--overwrite')}
+    if $dry_run {$args = ($args | append '--dry-run')}
+    ^$nu.current-exe --no-config-file (tool-script "secret-vault.nu") ...$args
+}
+
+# Show only names and enrollment status, never key contents or hashes.
+export def "dotvault ssh-key candidates" [] {
+    ^$nu.current-exe --no-config-file (tool-script "secret-vault.nu") ssh-key-candidates
+}
+
+# Select interactively, or pass an explicit comma-separated subset.
+export def "dotvault ssh-key select" [--names: string = '' --overwrite --dry-run] {
+    mut args = ['ssh-key-select']
+    if $names != '' {$args = ($args | append ['--names' $names])}
+    if $overwrite {$args = ($args | append '--overwrite')}
+    if $dry_run {$args = ($args | append '--dry-run')}
+    ^$nu.current-exe --no-config-file (tool-script "secret-vault.nu") ...$args
 }
 
 export def "dotvault ssh-key add-all" [] {

@@ -9,6 +9,8 @@ use $CORE [nu-home machine-context]
 
 const SAFETY = path self ./modules/safety.nu
 use $SAFETY [atomic-record]
+const LATEST = path self ./modules/sync-latest.nu
+use $LATEST [read-content-head next-content-meta]
 
 def main [
     --action: string = "push"
@@ -27,15 +29,8 @@ def main [
         | path join ".dotfiles-sync-meta.nuon"
     )
 
-    atomic-record $file {
-        version: "1"
-        last_writer: $context.machine.name
-        last_action: $action
-        updated_at: (
-            date now
-            | format date "%Y-%m-%d %H:%M:%S %z"
-        )
-    }
+    let parent = (try { $env.INITIAL_SETUP_PARENT_META | from nuon } catch { read-content-head $data_root })
+    atomic-record $file (next-content-meta $data_root $parent $context.machine.name $action)
 
     print (
         "[meta] Last writer: " + $context.machine.name

@@ -11,7 +11,7 @@ const CONSOLE = path self ./console.nu
 const PROVIDER_STATE = path self ./provider-state.nu
 const TEXT_CASE = path self ./text-case.nu
 use $TEXT_CASE [text-lower]
-use $CORE [machine-context nu-home error-message failure-envelope captured-failure]
+use $CORE [machine-context nu-home error-message failure-envelope captured-failure machine-local-settings-name]
 use $SAFETY [state-root checked atomic-record tree-files tree-manifest manifest-hash verify-tree disjoint-paths validate-relative private-directory lock-acquire lock-release]
 use $CONSOLE [print-status]
 use $PROVIDER_STATE [provider-state-file read-provider-state write-provider-state]
@@ -50,6 +50,19 @@ export def remove-provider-config [] {
 export def provider-state-path [] { provider-state-file }
 def payload-roots [] { [".chezmoiroot" "home" "vscode" "toolchains" "secrets" "rpool" ".dotfiles-sync-meta.nuon"] }
 
+def assert-legacy-filesystem-root [root: path] {
+    let marker = ".initial-setup-sealed"
+    mut here = ($root | path expand)
+    loop {
+        if (($here | path join $marker) | path exists) {
+            error make {msg: "This location is an encrypted settings store. Use dotctl encrypted, not the legacy provider."}
+        }
+        let parent = ($here | path dirname)
+        if $parent == $here or ($parent | is-empty) { break }
+        $here = $parent
+    }
+}
+
 export def load-provider [] {
     let file = (provider-config-path)
     let remote_override = ($env.INITIAL_SETUP_PROVIDER_OVERRIDE_REMOTE? | default "" | str trim)
@@ -64,8 +77,10 @@ export def load-provider [] {
     let ctx = (machine-context)
     assert-cloud-workspace $ctx
     let root = ($ctx.data_root | path expand)
+    assert-legacy-filesystem-root $root
     if $config.kind == "local" {
         let remote = ($config.remote | path expand)
+        assert-legacy-filesystem-root $remote
         disjoint-paths $root $remote
         disjoint-paths $ctx.tools_root $remote
         disjoint-paths (state-root) $remote
@@ -123,6 +138,12 @@ def payload-install-paths [previous: list desired: list] {
     payload-roots | where {|name| $name != "rpool" } | append $docs
 }
 
+def assert-no-local-settings [relative: string] {
+    if ($relative | split row "/" | any {|name| machine-local-settings-name $name }) {
+        error make {msg: "Machine-local config paths cannot be synchronized. Remove that entry from the managed source before retrying."}
+    }
+}
+
 export def workspace-manifest [root: path] {
     mut rows = []
     for name in (payload-roots) {
@@ -134,12 +155,20 @@ export def workspace-manifest [root: path] {
                 rpool-payload-files $source | each {|file|
                     let rel = ($file | path relative-to $source | into string | str replace --all '\' '/')
                     validate-relative $rel | ignore
+                    assert-no-local-settings $rel
                     {path: $rel sha256: (open --raw $file | hash sha256)}
                 }
             } else {
                 # Ignore cloud-sync conflict copies anywhere in a managed root so
                 # one stray duplicate cannot block the whole sync.
-                tree-manifest $source | where {|row| not (sync-conflict-copy ($row.path | path basename)) }
+                tree-files $source | each {|file|
+                    let rel = ($file | path relative-to $source | into string | str replace --all '\' '/')
+                    validate-relative $rel | ignore
+                    assert-no-local-settings $rel
+                    if (sync-conflict-copy ($rel | path basename)) { null } else {
+                        {path: $rel sha256: (open --raw $file | hash sha256)}
+                    }
+                } | compact
             }
             let subtree = ($entries | each {|row| {path: ($name + "/" + $row.path) sha256: $row.sha256} })
             $rows = ($rows | append $subtree)
@@ -390,6 +419,8 @@ export def fetch-revision [config: record head: record destination: path] {
 }
 
 export def publish-revision [config: record expected: record] {
+    assert-legacy-filesystem-root $config.data_root
+    if $config.kind == "local" { assert-legacy-filesystem-root $config.remote }
     audit-export $config.data_root
     if $config.kind == "directory" { return (stable-provider-head $config) }
     let stage = (new-transfer-dir)

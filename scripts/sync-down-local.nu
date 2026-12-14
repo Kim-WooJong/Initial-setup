@@ -17,6 +17,8 @@ use $RCLONE_SECRET [prepare-rclone-restore commit-prepared-rclone discard-prepar
 use $WIREGUARD [prepare-wireguard-restore commit-prepared-wireguard discard-prepared-wireguard]
 use $RPOOL [rpool-restore-preflight]
 use $SSH_KEYS [prepare-ssh-restore commit-prepared-ssh discard-prepared-ssh]
+const PROVIDER = path self ./modules/sync-provider.nu
+use $PROVIDER [workspace-manifest]
 
 def run-script [
     tools_root: path
@@ -71,6 +73,7 @@ def main [--prune --force --allow-protected --discard-local --source-root: strin
         error make {msg: "Private source is not a valid Initial-setup chezmoi root."}
     }
 
+    workspace-manifest $source_root | ignore
     print-info ("Private data: " + ($source_root | into string))
 
     if not $allow_protected {

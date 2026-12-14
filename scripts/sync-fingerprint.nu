@@ -7,6 +7,10 @@ const WIREGUARD_MODULE = path self ./modules/wireguard-sync.nu
 use $SUBPROCESS [run-command]
 use $RPOOL_MODULE [rpool-sync-status rpool-local-hash]
 use $WIREGUARD_MODULE [wireguard-local-hash]
+const SSH_KEYS = path self ./modules/ssh-key-sync.nu
+use $SSH_KEYS [ssh-local-components]
+const PROTECTED = path self ./modules/conflicts.nu
+use $PROTECTED [load-conflict-policy target-path]
 
 def normalize-path [value: path] {
     $value
@@ -297,9 +301,27 @@ def local-entries [] {
 const PROVIDER_MODULE = path self ./modules/sync-provider.nu
 use $PROVIDER_MODULE [load-provider provider-head]
 
+def component-entries [] {
+    mut groups = {}
+    for entry in (local-entries) {
+        let label = ($entry | split row '|' | first)
+        let group = if $label == 'rpool-config' {'rpool'} else if $label == 'rclone-config' {'rclone'} else if $label == 'wireguard-config' {'wireguard'} else if ($label | str starts-with 'vscode-') {'vscode'} else {'files'}
+        $groups = ($groups | upsert $group (($groups | get --optional $group | default []) | append $entry))
+    }
+    mut hashes = ($groups | transpose name entries | reduce --fold {} {|g, acc| $acc | upsert $g.name ($g.entries | sort | str join (char nl) | hash sha256) })
+    if (($groups.rpool? | default []) | any {|e| $e | str contains 'EXPORT-UNAVAILABLE' }) { $hashes = ($hashes | upsert rpool 'UNVERIFIABLE') }
+    for entry in (load-conflict-policy).protected {
+        let file = (target-path $entry)
+        let value = if ($file | path exists) and ($file | path type) == 'file' {open --raw $file | hash sha256} else {'MISSING' | hash sha256}
+        $hashes = ($hashes | upsert ('protected:' + $entry) $value)
+    }
+    $hashes | merge (ssh-local-components)
+}
+
 def main [
     --kind: string
 ] {
+    if $kind == 'local-components' { return (component-entries | to json) }
     if $kind == "cloud" {
         let head = (provider-head (load-provider))
         print $head.tree_hash

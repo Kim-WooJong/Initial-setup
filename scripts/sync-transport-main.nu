@@ -14,15 +14,32 @@ const SYNC_CONFLICT = path self ./modules/sync-conflict.nu
 const CONSOLE = path self ./modules/console.nu
 use $PROVIDER *
 use $SAFETY [operation-lock lock-release state-root atomic-record]
-use $CORE [machine-context error-message failure-envelope captured-failure]
+use $CORE [machine-context error-message failure-envelope captured-failure encrypted-sync-configured]
 use $SUBPROCESS [run-command command-failure-message]
 use $LOCAL_GUARD [guard-pull-local assert-local-unchanged]
 use $SYNC_CONFLICT [preserve-provider-recovery]
 use $CONSOLE [print-info print-ok print-warn print-status print-text print-key-value]
+const LATEST = path self ./modules/sync-latest.nu
+const SYNC_STATE = path self ./modules/sync-state.nu
+use $LATEST [assess-latest read-content-head local-components changed-components]
+use $SYNC_STATE [sync-state-file read-sync-state]
+const SSH_KEYS = path self ./modules/ssh-key-sync.nu
+use $SSH_KEYS [ssh-keys-verify]
 
 
 def expected-push-head [config: record manual: bool] {
     if not $manual or $config.kind != "directory" {
+        if $config.kind == 'directory' and ((sync-state-file) | path exists) {
+            let base = (read-sync-state (sync-state-file)).latest?
+            let current = (read-content-head $config.data_root)
+            let known_provider = (load-provider-state $config)
+            if $known_provider != null and $base != null {
+                let observed = (stable-provider-head $config)
+                let forward = (assess-latest (read-sync-state (sync-state-file)) $config.data_root)
+                assert-same-head $config $observed
+                if $forward.action in ['push' 'adopt'] {return $observed}
+            }
+        }
         return (assert-expected-head $config)
     }
 
@@ -87,7 +104,12 @@ def run-local [name: string args: list] {
 }
 
 def main [action: string --force --prune --allow-protected --source-only --discard-source --discard-local --manual --reload --local-wins] {
-    if not ($action in ["push" "pull"]) { error make { msg: "Choose push or pull." } }
+    if not ($action in ["push" "pull" "sync"]) { error make { msg: "Choose push or pull." } }
+    if (encrypted-sync-configured) {
+        error make {msg: "Encrypted sync is configured. Legacy push/pull are paused; use dotctl encrypted backup or restore."}
+    }
+    if $action == 'sync' and ($force or $prune or $allow_protected or $source_only or $discard_source or $discard_local or $manual or $reload or $local_wins) {error make {msg: 'Automatic latest sync does not accept direction/bypass flags.'}}
+    if $action == 'sync' and (cloud-mode-active) {error make {msg: 'cloud-wins is active; use the approved local-workspace refresh flow.'}}
     if $reload and ($action != "pull" or not $manual) { error make {msg: "--reload is only valid for a manual pull."} }
     if $local_wins and ($action != "push" or not $manual) { error make {msg: "--local-wins is only valid for a manual push (dotresolve \"Save this machine\")."} }
     if $action == "push" and ($force or $source_only or $discard_source or $discard_local or $allow_protected or $prune) {
@@ -112,28 +134,77 @@ def main [action: string --force --prune --allow-protected --source-only --disca
         }
         provider-probe $config
         $store_lock = (remote-lock $config)
-        if $action == "push" {
+        mut automatic_latest = false
+        mut planned_head: any = null
+        let action = if $action == 'sync' {
+            if $config.kind != 'directory' or not ((sync-state-file) | path exists) {error make {msg: 'LATEST_BASELINE_REQUIRED: use the conservative synchronization path.'}}
+            let head = (stable-provider-head $config)
+            $planned_head = $head
+            let stage = (new-transfer-dir)
+            $transfer_dir = $stage
+            let source = (fetch-revision $config $head $stage)
+            let decision = (assess-latest (read-sync-state (sync-state-file)) $source)
+            assert-same-head $config $head
+            if $decision.action in ['legacy' 'conflict'] {error make {msg: ('LATEST_CONFLICT: ' + $decision.reason + ' Local: ' + ($decision.local | str join ',') + '; incoming: ' + ($decision.cloud | str join ','))}}
+            if (local-components) != $decision.components {error make {msg: 'Local settings changed during latest-state planning.'}}
+            let ctx = (machine-context)
+            if ($decision.action == 'push' and not $ctx.sync.auto_push) or ($decision.action == 'pull' and not $ctx.sync.auto_pull) {'skip'} else {
+                $automatic_latest = true
+                $decision.action
+            }
+        } else { $action }
+        if $action == 'skip' {
+            print-info 'LATEST_DIRECTION_DISABLED: baseline was not changed.'
+        } else if $action == 'adopt' {
+            let head = $planned_head
+            let source = ($transfer_dir | path join data)
+            let decision = (assess-latest (read-sync-state (sync-state-file)) $source)
+            if $decision.action != 'adopt' {error make {msg: 'Latest-state adoption changed while preparing.'}}
+            if (local-components) != $decision.components {error make {msg: 'Local settings changed before baseline adoption.'}}
+            assert-same-head $config $head
+            record-provider-state $config $head
+            run-local 'update-sync-state.nu' ['--expected-cloud' $head.tree_hash '--expected-components' ($decision.components | to json --raw) '--content-root' ($source | into string)]
+            print-ok 'Already-converged settings adopted; no live settings or payload files were replaced.'
+        } else if $action == "push" {
             if not $transport_only and not $local_wins { assert-source-only-reconciled $config $manual }
+            if not $local_wins and not $transport_only and ((sync-state-file) | path exists) and $config.kind == 'directory' {
+                let state = (read-sync-state (sync-state-file))
+                if $state.latest? != null {
+                    let decision = (assess-latest $state $config.data_root)
+                    if $decision.action in ['pull' 'conflict'] {error make {msg: 'Incoming settings have unreconciled changes. Run dotctl sync / dotctl pull first, or explicitly choose dotctl push --local-wins after review.'}}
+                }
+            }
             let expected = (expected-push-head $config $manual)
+            $env.INITIAL_SETUP_PARENT_META = ((read-content-head $config.data_root) | to nuon)
+            $env.INITIAL_SETUP_LOCAL_WINS = (if $local_wins {'1'} else {''})
             audit-export $config.data_root
             # Normal push captures live configuration into the private source.
             # Explicit rclone-only transport intentionally publishes the current
             # private source snapshot without mutating the normal provider source.
+            let before_capture = if $transport_only {{}} else {local-components}
             if $transport_only {
                 print-info "rclone-only: publishing the current private source snapshot without re-capturing live files."
             } else {
                 run-local "sync-up-local.nu" []
             }
+            let captured_components = if $transport_only {{}} else {local-components}
+            if not $transport_only and $captured_components != $before_capture {
+                let changed = (changed-components $before_capture $captured_components)
+                let verified = ((ssh-keys-verify $config.data_root).keys? | default [] | where {|row| ($row | describe | str starts-with 'record') and $row.status? == 'match'} | get --optional name | default [])
+                let adopted_only = ($changed | all {|k| ($k | str starts-with 'ssh:') and ($before_capture | get --optional $k) == null and ($k | str substring 4..) in $verified })
+                if not $adopted_only {error make {msg: 'Local settings changed during capture; the local mirror may already contain captured files. Verified provider publication and baseline recording stopped; review recovery before retrying.'}}
+            }
             if $config.kind != "directory" { assert-same-head $config $expected }
             let head = (publish-revision $config $expected)
             record-provider-state $config $head
             if not $transport_only { clear-source-only }
-            if not $suppress_global_state { run-local "update-sync-state.nu" [] }
+            if not $suppress_global_state { run-local "update-sync-state.nu" ["--expected-cloud" $head.tree_hash "--expected-components" ($captured_components | to json --raw)] }
             if $config.kind == "directory" {
                 print-ok "Local cloud-mirror files updated. Server upload completion is controlled by the cloud client."
             } else { print-ok ("Verified published revision: " + $head.revision) }
         } else {
-            let head = (stable-provider-head $config)
+            let head = if $automatic_latest {$planned_head} else {stable-provider-head $config}
+            assert-same-head $config $head
             mut apply_source = ($config.data_root | path expand)
             mut fetched_workspace: any = null
 
@@ -149,9 +220,15 @@ def main [action: string --force --prune --allow-protected --source-only --disca
                 # Capture one verified local snapshot and apply from that immutable
                 # snapshot while the provider HEAD is monitored independently.
                 if not $source_only {
-                    let stage = (new-transfer-dir)
-                    $transfer_dir = $stage
-                    $apply_source = (fetch-revision $config $head $stage)
+                    if $automatic_latest {
+                        $apply_source = ($transfer_dir | path join data)
+                        let refreshed = (assess-latest (read-sync-state (sync-state-file)) $apply_source)
+                        if $refreshed.action not-in ['pull' 'adopt'] {error make {msg: 'Latest decision no longer authorizes this immutable source.'}}
+                    } else {
+                        let stage = (new-transfer-dir)
+                        $transfer_dir = $stage
+                        $apply_source = (fetch-revision $config $head $stage)
+                    }
                     assert-same-head $config $head
                 }
             } else {
@@ -178,10 +255,11 @@ def main [action: string --force --prune --allow-protected --source-only --disca
                 # Manual pull must not silently roll back edits made after the
                 # last successful synchronization. Compare the live-machine
                 # fingerprint with sync-state before replacing anything.
-                let local_guard = (guard-pull-local $apply_source --discard-local=$discard_local --interactive=$manual)
+                let local_guard = (guard-pull-local $apply_source --discard-local=$discard_local --interactive=$manual --latest-directory=($config.kind == "directory" and not $transport_only))
+                if $automatic_latest and not ($local_guard.latest_safe? | default false) {error make {msg: 'The applied snapshot has no safe latest-history authorization.'}}
 
                 run-local "backup-local-config.nu" ["--label" "before-verified-pull" "--quiet"]
-                assert-local-unchanged $local_guard.local_hash
+                assert-local-unchanged $local_guard.local_hash --components $local_guard.components
 
                 # Only after the live-machine guard passes may a revision-store
                 # pull replace the normal private workspace. A blocked pull leaves
@@ -189,12 +267,12 @@ def main [action: string --force --prune --allow-protected --source-only --disca
                 if $fetched_workspace != null {
                     install-workspace $config $fetched_workspace
                 }
-                assert-local-unchanged $local_guard.local_hash
+                assert-local-unchanged $local_guard.local_hash --components $local_guard.components
 
                 mut args = []
                 if $force { $args = ($args | append "--force") }
                 if $prune { $args = ($args | append "--prune") }
-                if $allow_protected { $args = ($args | append "--allow-protected") }
+                if $allow_protected or ($local_guard.latest_safe? | default false) { $args = ($args | append "--allow-protected") }
                 # A changed guard can return only after explicit replacement
                 # authorization. Pass that decision to WireGuard's own guard.
                 if $discard_local or $local_guard.changed { $args = ($args | append "--discard-local") }
@@ -223,7 +301,7 @@ def main [action: string --force --prune --allow-protected --source-only --disca
                 # Explicit rclone-only transport carries a provider-state scope, so
                 # update-sync-state writes an isolated local/cloud baseline instead
                 # of touching the normal provider's sync-state.nuon.
-                run-local "update-sync-state.nu" []
+                run-local "update-sync-state.nu" ["--expected-cloud" $head.tree_hash "--content-root" ($apply_source | into string)]
             }
 
             if $transfer_dir != null and ($transfer_dir | path exists) {
@@ -233,6 +311,10 @@ def main [action: string --force --prune --allow-protected --source-only --disca
                 }
             }
             print-ok (if $source_only { "Fetched source only; live configuration was not applied." } else { "Private configuration applied; baseline recorded." })
+        }
+        if $transfer_dir != null and ($transfer_dir | path exists) {
+            rm --recursive --force $transfer_dir
+            $transfer_dir = null
         }
         null
     } catch {|err|

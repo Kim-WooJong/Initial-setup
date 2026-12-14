@@ -19,7 +19,7 @@ const SUBPROCESS_MODULE = path self ./scripts/modules/subprocess.nu
 const CONSOLE_MODULE = path self ./scripts/modules/console.nu
 const MACHINE_CONFIG_MODULE = path self ./scripts/modules/machine-config.nu
 
-use $CORE_MODULE [nu-home machine-config-path detect-machine-name error-message failure-envelope captured-failure project-version project-schema-version]
+use $CORE_MODULE [nu-home machine-config-path detect-machine-name error-message failure-envelope captured-failure project-version project-schema-version encrypted-sync-configured]
 use $PROFILES_MODULE [profile-defaults profile-layers profile-forced-features]
 use $SETUP_POLICY_MODULE [config-policy-names normalize-config-policy choose-config-policy choose-reviewed-policy local-config-exists private-config-exists]
 use $RUN_STATE_MODULE [create-run load-run update-run-context stage-status mark-stage finish-run resolve-resume-run]
@@ -135,6 +135,7 @@ def build-machine-config [
         schema_version: (project-schema-version $TOOLS_ROOT)
         data_root: ($data_root | path expand | into string)
         tools_root: ($TOOLS_ROOT | path expand | into string)
+        local: ($old.local? | default {})
 
         machine: {
             name: $machine_name
@@ -1082,6 +1083,10 @@ def main [
         if not $validation.ok {
             error make {msg: (command-failure-message "Project validation" $validation)}
         }
+    }
+
+    if (encrypted-sync-configured) {
+        error make {msg: "Encrypted settings are enrolled. Legacy setup sync is paused; use dotctl encrypted for backup and staged recovery."}
     }
 
     if $dry_run {

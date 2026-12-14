@@ -25,25 +25,26 @@ export def checked [program: string args: list label: string] {
 # ACL is defense-in-depth; its absence on an ACL-less filesystem must not block
 # the operation. A genuine failure still surfaces as a visible warning, and the
 # directory/file was already created by the caller.
-def soft-restrict-acl [target: path kind: string] {
+def soft-restrict-acl [target: path kind: string --strict] {
     let result = (run-command "powershell.exe" ["-NoProfile" "-NonInteractive" "-ExecutionPolicy" "Bypass" "-File" $WINDOWS_PRIVATE "-Path" $target])
     if not $result.ok {
+        if $strict {error make {msg: "Owner-only ACL enforcement failed for a plaintext secret path; operation stopped."}}
         print --stderr ("[warn] Could not apply the owner-only " + $kind + " ACL to a secret path; continuing. The content is age-encrypted, so this is defense-in-depth only. The filesystem may not support NTFS ACLs (for example a cloud-synced folder such as Proton Drive).")
     }
 }
 
-export def private-directory [dir: path] {
+export def private-directory [dir: path --strict] {
     mkdir $dir
     if $nu.os-info.name == "windows" {
-        soft-restrict-acl $dir "directory"
+        soft-restrict-acl $dir "directory" --strict=$strict
     } else {
         checked "chmod" ["700" $dir] "Restrict directory permissions" | ignore
     }
 }
 
-export def private-file [file: path] {
+export def private-file [file: path --strict] {
     if $nu.os-info.name == "windows" {
-        soft-restrict-acl $file "file"
+        soft-restrict-acl $file "file" --strict=$strict
     } else {
         checked "chmod" ["600" $file] "Restrict file permissions" | ignore
     }

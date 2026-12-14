@@ -11,6 +11,8 @@ use $SAFETY [state-root operation-lease release-lease manifest-hash]
 use $PROVIDER [load-provider assert-expected-head assert-same-head stable-provider-head record-provider-state remote-lock release-remote-lock install-workspace workspace-manifest new-transfer-dir copy-workspace]
 use $SUBPROCESS [run-command command-failure-message]
 use $LOCAL_GUARD [guard-pull-local assert-local-unchanged]
+const LATEST = path self ./modules/sync-latest.nu
+use $LATEST [read-content-head]
 
 def snapshot-root [] { (state-root) | path join "snapshots" }
 
@@ -80,6 +82,7 @@ def prepare-restore-source [provider: record selected: path version: int] {
 }
 
 def rollback-impl [provider: record --snapshot: string = "" --source-only --discard-local] {
+    $env.INITIAL_SETUP_PARENT_META = ((read-content-head $provider.data_root) | to nuon)
     let selected = (resolve-snapshot $snapshot)
     let validated = (validate-snapshot $selected)
 
@@ -115,14 +118,14 @@ def rollback-impl [provider: record --snapshot: string = "" --source-only --disc
         error make {msg: (error-message $install_failure "Snapshot workspace restore failed.")}
     }
 
+    run-script "write-sync-meta.nu" "--action" "rollback"
     if $source_only {
         if $prepared.cleanup != null { try { rm --recursive --force $prepared.cleanup } catch {} }
         print ("[ok] Restored private source snapshot without applying it locally: " + ($selected | path basename))
         return
     }
 
-    run-script "write-sync-meta.nu" "--action" "rollback"
-    assert-local-unchanged $local_guard.local_hash
+    assert-local-unchanged $local_guard.local_hash --components $local_guard.components
     mut down_args = ["--source-root" ($apply_source | into string)]
     if $discard_local or $local_guard.changed { $down_args = ($down_args | append "--discard-local") }
     run-script "sync-down-local.nu" ...$down_args

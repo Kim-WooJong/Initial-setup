@@ -1,4 +1,6 @@
-# Initial-setup v0.26.2
+# Initial-setup v0.27.0
+
+> 0.27.0 candidate source; not yet a published release.
 
 Initial-setup is a cross-platform development-environment bootstrap and configuration synchronization project for Windows, Linux, macOS, and WSL.
 
@@ -40,6 +42,10 @@ The prune step compares against `RELEASE-MANIFEST.json`, never touches
 `private/`, `.git/` or `tools/cloudwins/target/`, and also reports release
 files that are missing or modified (an incomplete copy). When the command list
 changed, run `nu --no-config-file scripts/refresh-commands.nu` once.
+
+## Encrypted settings snapshots
+
+On supported POSIX hosts, `dotctl encrypted` provides preview, opt-in full-payload age backup, and recovery to a new local folder. New files in approved SSH/rclone scopes are discovered automatically within that scope. This is separate from legacy `dotctl backup`, which makes a local private-source snapshot. Read [policy, migration and recovery](SEALED-SETTINGS.md) before enabling the feature. Set machine-specific work folders through `dotctl config local work-folder`; these paths override shared defaults locally and never travel in a snapshot.
 
 ## Safe manual synchronization behavior
 

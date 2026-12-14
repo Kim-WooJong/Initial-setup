@@ -5,7 +5,7 @@ const ROOT = path self ../..
 const CORE = path self ./core.nu
 const SAFETY = path self ./safety.nu
 use $CORE [machine-config-path]
-use $SAFETY [atomic-record]
+use $SAFETY [atomic-record operation-lease release-lease]
 
 
 def current-machine-schema [] {
@@ -67,4 +67,55 @@ export def write-machine-config [value: record] {
         error make {msg: "Machine config verification failed after atomic write."}
     }
     $file
+}
+
+# The existing machine-local config owns paths, not the shared source.
+def checked-folder-name [name: string] {
+    if not ($name =~ '^[a-z][a-z0-9_-]{0,39}$') { error make {msg: "Use a lower-case work-folder name (letters, digits, underscore or hyphen)."} }
+}
+
+def folder-map [value: any] {
+    if not (($value | describe) | str starts-with "record") { error make {msg: "Work folders must be a record of named paths."} }
+    $value
+}
+
+def resolved-folder-path [value: any] {
+    if ($value | describe) != "string" or ($value | str trim | is-empty) {
+        error make {msg: "A named work folder must be a nonempty path."}
+    }
+    $value | path expand
+}
+
+export def work-folder [name: string = "default"] {
+    checked-folder-name $name
+    let file = (machine-config-path)
+    let config = if ($file | path exists) { read-machine-config --allow-legacy } else { {} }
+    let local = (folder-map ($config.local? | default {}))
+    let folders = (folder-map ($local.work_folders? | default {}))
+    let specific = ($folders | get --optional $name)
+    if $specific != null { return (resolved-folder-path $specific) }
+    let defaults = ($env.INITIAL_SETUP_WORK_FOLDERS? | default "")
+    if not ($defaults | is-empty) {
+        let shared = (folder-map (try { $defaults | from json } catch { error make {msg: "INITIAL_SETUP_WORK_FOLDERS must be a JSON object of shared defaults."} }))
+        let fallback = ($shared | get --optional $name)
+        if $fallback != null { return (resolved-folder-path $fallback) }
+    }
+    null
+}
+
+export def set-work-folder [name: string value: string] {
+    checked-folder-name $name
+    let expanded = (resolved-folder-path $value)
+    let lease = (operation-lease)
+    let saved = (try {
+        let config = (read-machine-config)
+        let local = (folder-map ($config.local? | default {}))
+        let folders = (folder-map ($local.work_folders? | default {}))
+        let updated = ($folders | upsert $name $expanded)
+        write-machine-config ($config | upsert local ($local | upsert work_folders $updated)) | ignore
+        true
+    } catch { false })
+    release-lease $lease
+    if not $saved { error make {msg: "Unable to write the local work-folder setting."} }
+    {status: "stored-locally", name: $name}
 }

@@ -2,7 +2,7 @@
 
 ## Routine `dotctl` interface
 
-New interactive workflows should use `dotctl`. The default surface is intentionally small; the older `dot*` commands remain available for advanced workflows and compatibility with existing scripts.
+New interactive workflows should use `dotctl`. For whole-payload age backups, see [`dotctl encrypted`](../../SEALED-SETTINGS.md); the legacy `dotctl backup` remains a local private-source snapshot. The default surface is intentionally small; the older `dot*` commands remain available for advanced workflows and compatibility with existing scripts.
 
 | Command | Role |
 |---|---|
@@ -35,6 +35,7 @@ These commands are part of the canonical `dotctl` namespace but are used less fr
 | `dotctl restore --list` | List snapshots; use `--snapshot <id>` to restore one. |
 | `dotctl preflight --diff` | Review safety checks and differences before changing synchronized state. |
 | `dotctl config local` | Edit machine-local Nushell overrides. |
+| `dotctl config local work-folder [name] [--set PATH]` | Resolve or set a named path in the existing machine-only `config.local.work_folders` record. |
 | `dotctl config secrets` | Edit machine-local shell secret autoload configuration. |
 | `dotctl config rclone` | Show encrypted-rclone readiness. `--capture`/`--restore` use the same safe implementations as normal push/pull. |
 | `dotctl config rpool` | Show or manually capture/restore rpool's portable, non-secret configuration. |
@@ -161,3 +162,13 @@ dotrpull --prune
 ```
 
 `dotrpush` publishes the current private-source snapshot as-is. It does not recapture live files into the normal provider source. `dotrpull` fetches into verified temporary staging and applies from that staging. This explicit transport keeps its provider baseline separate and does not advance the normal synchronization baseline.
+
+### Latest configuration and selected SSH keys
+
+- `dotctl sync`: synchronize proven latest directory-provider changes; ambiguous edits require a choice.
+- `dotctl push --local-wins`: intentionally choose local authority with incoming recovery copy.
+- `dotvault ssh-key candidates`: show candidate names and status only.
+- `dotvault ssh-key select [--names name1,name2] [--overwrite] [--dry-run]`: enroll only selected names.
+- `dotvault ssh-key add NAME [--overwrite] [--dry-run]`: enroll/rotate one chosen name with encrypted replacement backup.
+
+After updating signatures, run `nu scripts/refresh-commands.nu` from the updated checkout and reload the installed command shim when warned.

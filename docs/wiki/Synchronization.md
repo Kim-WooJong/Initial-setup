@@ -33,7 +33,7 @@ If no dedicated remote was saved, the commands may reuse the normal provider rem
 
 ## Manual conflict direction
 
-`dotctl push` (compatibility alias: `dotpush`) is the explicit local-authoritative direction for the normal `directory` provider. If that provider changed since this machine's saved provider baseline, the manual command first preserves the complete current provider payload in a verified `~/.config/dotfiles/sync-recovery/<id>` copy, prints both revisions and the recovery path, then continues from the newly reviewed head. Automatic/background push remains fail-closed and never uses this manual recovery path.
+`dotctl push --local-wins` explicitly chooses local authority when changes are ambiguous. Ordinary push refuses to recapture known newer incoming settings. For the normal `directory` provider, If that provider changed since this machine's saved provider baseline, the manual command first preserves the complete current provider payload in a verified `~/.config/dotfiles/sync-recovery/<id>` copy, prints both revisions and the recovery path, then continues from the newly reviewed head. Automatic/background push remains fail-closed and never uses this manual recovery path.
 
 `dotctl pull` (compatibility alias: `dotpull`) and the advanced `dotrpull` transport compare the current live-machine fingerprint with the last successful local sync baseline before applying an incoming source. If live configuration changed after that baseline, the pull prints the incoming chezmoi diff. A manual interactive `dotctl pull` then asks whether to keep the private source; the default is cancel. `--discard-local` is the explicit non-interactive way to permit that replacement. Use `dotctl push` when the local edits should win.
 
@@ -51,3 +51,32 @@ Initial-setup integrates with rpool through rpool's own portable artifact contra
 - If rpool is not installed, Initial-setup keeps any existing synchronized bundle and skips the local rpool step instead of blocking unrelated dotfiles synchronization.
 
 Use `dotctl config rpool` to inspect readiness. Manual capture and import preview are available through `dotctl config rpool --capture` and `dotctl config rpool --restore --dry-run`.
+
+## Latest changed settings (directory provider)
+
+Automatic sync records an optional component-based three-way baseline (state schema 3 stays backward-readable) and bounded content revision ancestry. Legacy fingerprints and provider tree hashes are unchanged. File mtime, export timestamps and computer clocks never select a winner. Local-only changes push; incoming descendants pull; exact convergence adopts the baseline without replacing live settings. Independent edits still require a choice. Unrelated, incomplete, old-client or truncated history fails conservatively.
+
+A proven one-sided latest pull can update protected managed files only after the local-change guard and verified backup. Ambiguous replacement requires reviewed `dotctl pull --discard-local` or `dotctl push --local-wins`. Existing pre-update conflicts are not silently resolved. Other providers keep their conservative transport policy; the new reconciler currently targets directory mirrors.
+
+## Selective SSH key enrollment and rotation
+
+`dotvault ssh-key candidates` lists names/status only. Enroll a chosen subset:
+
+```nu
+dotvault ssh-key select --names "gms,work.key" --dry-run
+dotvault ssh-key select --names "gms,work.key"
+```
+
+Without --names, select requires a real terminal, starts with no selected keys and asks for final confirmation. Unselected keys are never automatically enrolled. Existing add NAME and add-all remain available; add-all is explicit opt-in to every newly detected key, not the recommended default.
+
+Registered local rotations propagate normally. Replaced encrypted keys are verified and retained under machine-local `ssh-publish-backups/`. Receiving PCs retain replaced private/public files under `ssh-restore-backups/`. Fresh same-name different keys, newer incoming keys and independent edits stop automatic capture. To intentionally replace one chosen name use `dotvault ssh-key add NAME --overwrite`; for a whole reviewed local-authoritative push use --local-wins.
+
+All selected names are validated before encryption. If a later encryption fails, changed ciphertexts are restored from verified backups unless a newer concurrent file appeared; newer files are preserved and manual recovery is required.
+
+SSH verification compares exact authenticated bytes in memory without staging plaintext keys. Restore still stages plaintext in restricted local directories. SSH plaintext ACL failure is fatal on Windows; encrypted cloud ACL behavior stays compatible. Public halves are regenerated without a passphrase prompt after replacement. If regeneration is unavailable, a stale public half is backed up/removed and manual recovery is reported.
+
+Content equality and import dry-run do not prove actual SSH authentication, host trust, passphrase/agent readiness, cross-OS key_file paths or RPool storage access. Recover the age identity separately from a trusted offline backup.
+
+SSH receive batches pre-stage all private/public halves, verify all backups, and conditionally recover already-committed pairs in reverse order on failure. The operation lock serializes cooperating same-machine commands. External editors and cloud clients remain optimistic hash-check participants, not filesystem compare-and-swap or a distributed transaction; an unrecognized concurrent change is preserved and requires manual recovery.
+
+Upgrade all participating PCs before relying on revision-history automatic reconciliation. Mixed old/new metadata or pre-update baselines keep conservative/manual recovery behavior. The new latest-history path does not use legacy prefer_local/prefer_cloud to guess between independent edits; an explicit direction remains required. Temporary locks or unstable mirrors are retried/logged rather than recorded as edit conflicts. Every configured protected-file path is tracked even when its feature flag is off. Latest-history protected-file authorization is restricted to the directory provider, not rclone-only or revision-store pulls.

@@ -454,6 +454,11 @@ Top-level scripts under `scripts/` are implementation endpoints rather than reus
 - Policy tests protect architectural boundaries: `production-subprocess-policy-test.nu`, `installer-health-test.nu`, `orchestration-policy-test.nu`, `interactive-tty-policy-test.nu`, `sync-recovery-policy-test.nu`, `diagnostics-policy-test.nu`, and `wiki-docs-test.nu`.
 - Focused tests cover runtime selection, locks, output capture, Cloud-wins, command refresh, vault initialization, entrypoint behavior, and related regressions.
 
+## Sealed settings snapshots
+
+- `scripts/sealed-sync.py` owns scoped filesystem capture, whole-payload age encryption, append-only revision validation, and protected staged restore. It does not call the legacy provider or apply live files.
+- The `dotctl encrypted` command facade and opted-in worker call the same helper. See [sealed settings](../../SEALED-SETTINGS.md) for policy, concurrency and recovery.
+
 ## Verification architecture
 
 ```mermaid
@@ -737,3 +742,9 @@ The isolation contract is guarded by `rclone-explicit-sync-policy-test.nu` and i
 
 - `scripts/modules/sync-local-guard.nu` reviews post-baseline live changes before manual pulls and owns the explicit private-authority confirmation path.
 - `scripts/modules/sync-conflict.nu` creates verified recovery copies before a manual `dotctl push` (or compatibility `dotpush`) resolves a changed directory provider in favor of this machine. Automatic/background pushes never use this recovery bypass.
+
+## Content history and selected-key update
+
+- `sync-latest.nu`: settings content hash, bounded revision ancestry, component three-way latest plan and convergence checks.
+- `sync-latest-test.nu`: clock-independent ordering, ancestry, no-op and partial-payload regressions.
+- `ssh-key-sync.nu`: key classification, selected enrollment, encrypted backups, strict plaintext restore ACL and memory-only verification.

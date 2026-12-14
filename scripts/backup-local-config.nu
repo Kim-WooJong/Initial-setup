@@ -124,6 +124,36 @@ def copy-target [source: path destination: path] {
     }
 }
 
+def machine-config-record [file: path] {
+    if ($file | path type) != "file" { error make {msg: "Expected regular machine configuration."} }
+    let value = (try { open --raw $file | from nuon } catch { error make {msg: "Invalid machine configuration; no local paths were exported."} })
+    if not (($value | describe) | str starts-with "record") { error make {msg: "Expected a machine configuration record."} }
+    $value
+}
+
+def copy-backup-target [name: string source: path stored: path] {
+    if $name != "machine-config" { copy-target $source $stored; return }
+    let value = (machine-config-record $source)
+    if "local" in ($value | columns) {
+        atomic-record $stored ($value | reject local)
+    } else {
+        copy-target $source $stored
+    }
+}
+
+def restore-machine-config [stored: path destination: path present: bool] {
+    let current = if ($destination | path exists) { machine-config-record $destination } else { {} }
+    if not $present {
+        if not ("local" in ($current | columns)) { remove-path $destination }
+        return
+    }
+    let received = (machine-config-record $stored)
+    # Never adopt an imported or historical local record, including legacy backups.
+    let clean = ($received | reject --optional local)
+    let restored = if "local" in ($current | columns) { $clean | upsert local $current.local } else { $clean }
+    atomic-record $destination $restored
+}
+
 def backup-integrity [stored: path] {
     if ($stored | path type) == "dir" {
         let files = (tree-manifest $stored)
@@ -164,7 +194,7 @@ def create-backup [label: string quiet: bool] {
             }
 
             let stored = ($files_dir | path join $target.stored)
-            copy-target $source $stored
+            copy-backup-target $target.name $source $stored
 
             let item = {
                 name: $target.name
@@ -210,7 +240,7 @@ def create-backup [label: string quiet: bool] {
         print ("[ok] Local configuration backup: " + ($backup_dir | into string))
         print "[info] SSH private keys and dedicated secret files were not included."
         print "[info] rclone.conf is excluded because it commonly contains credentials."
-        print "[info] Ordinary config files are copied verbatim; do not embed secrets in them."
+        print "[info] config.local is excluded. Other ordinary config files are copied verbatim; do not embed secrets in them."
     }
 
     $backup_dir
@@ -281,8 +311,8 @@ def capture-restore-recovery [manifest: record] {
         let destination = ($row.source | path expand)
         let present = ($destination | path exists)
         let stored = ("files/" + (($items | length) | into string) + ".payload")
-        if $present { copy-target $destination ($dir | path join $stored) }
-        $items = ($items | append {source: ($destination | into string) present: $present stored: $stored})
+        if $present { copy-backup-target $row.name $destination ($dir | path join $stored) }
+        $items = ($items | append {name: $row.name source: ($destination | into string) present: $present stored: $stored})
     }
     atomic-record ($dir | path join "recovery.nuon") {
         version: 1
@@ -295,6 +325,10 @@ def capture-restore-recovery [manifest: record] {
 def restore-from-recovery [recovery: record] {
     for row in $recovery.items {
         let destination = ($row.source | path expand)
+        if $row.name == "machine-config" {
+            restore-machine-config ($recovery.dir | path join $row.stored) $destination $row.present
+            continue
+        }
         remove-path $destination
         if $row.present {
             let stored = ($recovery.dir | path join $row.stored)
@@ -383,6 +417,10 @@ def restore-backup [requested: string force: bool] {
             let stored = ($backup_dir | path join $item.stored)
             let destination = ($item.source | path expand)
             let was_present = ($item.present? | default true)
+            if $item.name == "machine-config" {
+                restore-machine-config $stored $destination $was_present
+                continue
+            }
 
             if not $was_present {
                 if ($destination | path exists) {

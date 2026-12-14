@@ -97,6 +97,7 @@ def main [--full --offline --report-dir: path --skip-build --working-tree] {
         {name: "interactive-tty-policy" script: "interactive-tty-policy-test.nu" args: []}
         {name: "setup-reconciliation" script: "setup-reconcile-test.nu" args: []}
         {name: "sync-recovery-policy" script: "sync-recovery-policy-test.nu" args: []}
+        {name: "sync-latest" script: "sync-latest-test.nu" args: []}
         {name: "diagnostics-policy" script: "diagnostics-policy-test.nu" args: []}
         {name: "production-subprocess-policy" script: "production-subprocess-policy-test.nu" args: []}
         {name: "subprocess-core" script: "subprocess-test.nu" args: []}

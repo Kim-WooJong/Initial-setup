@@ -115,6 +115,8 @@ def scenario [rclone_sync: bool keep: bool] {
     let r = (show (on $sb "A" "backend-control.nu" "acknowledge" "--expected" $rev) "A acknowledge")
     ok ($r.exit_code == 0) "A baseline acknowledged"
     ok ((dotpush $sb "A" "A push 1").exit_code == 0) "A dotpush 1 succeeded"
+    let first_baseline = (open ($sb | path join A home ".config" dotfiles sync-state.nuon))
+    ok (($first_baseline.latest.local | describe) | str starts-with "record") "First sync records a non-null component baseline"
     ok (($private | path join "rpool" "config" "portable-config.json") | path exists) "artifact config published"
     ok (($private | path join "rpool" "secrets" "rclone.age") | path exists) "crypt secrets published"
     if $rclone_sync { ok (($private | path join "secrets" "rclone.age") | path exists) "encrypted rclone.conf published" }
@@ -156,16 +158,70 @@ def scenario [rclone_sync: bool keep: bool] {
     ok (not (($bv.stdout + $bv.stderr + $human.stdout + $human.stderr) | str contains $pw2)) "dotctl verify output contains no secret values"
     print ($human.stdout | ansi strip)
 
+    if not $rclone_sync {
+        for name in [A B] {
+            let cfg = ($sb | path join $name home '.config' dotfiles config.nuon)
+            open $cfg | upsert sync {enabled: true interval_minutes: 1 auto_push: true auto_pull: true conflict_policy: 'stop' stability_delay_seconds: 0 prune_extras: false} | to nuon | save --force $cfg
+        }
+        let ssh_a = ($sb | path join A home '.ssh' shared_test)
+        let ssh_b = ($sb | path join B home '.ssh' shared_test)
+        mkdir ($ssh_a | path dirname)
+        "-----BEGIN OPENSSH PRIVATE KEY-----
+AUTOMATIC-KEY-ONE
+-----END OPENSSH PRIVATE KEY-----
+" | save $ssh_a
+        let selected = (show (shim-call $sb A 'dotvault ssh-key select --names shared_test') 'A selected-key enrollment')
+        ok ($selected.exit_code == 0) 'Only the selected fixture key is enrolled through real CLI'
+        ok ((show (on $sb A auto-sync-worker.nu) 'A adopts selected-key baseline').exit_code == 0) 'Selection converges without a false local/cloud conflict'
+        ok ((show (on $sb B auto-sync-worker.nu) 'B receives selected key').exit_code == 0) 'Peer automatic latest pull handles a newly enrolled key'
+        ok (($ssh_b | path exists) and (open --raw $ssh_b) == (open --raw $ssh_a)) 'Peer receives selected key bytes, not just a success code'
+        let ssh_cipher = ($private | path join secrets ssh shared_test.age)
+        let ssh_before = (open --raw $ssh_cipher | hash sha256)
+        "-----BEGIN OPENSSH PRIVATE KEY-----
+AUTOMATIC-KEY-TWO
+-----END OPENSSH PRIVATE KEY-----
+" | save --force $ssh_a
+        ok ((show (on $sb A auto-sync-worker.nu) 'A publishes registered rotation').exit_code == 0) 'Registered SSH key rotation triggers automatic push'
+        ok ((open --raw $ssh_cipher | hash sha256) != $ssh_before) 'Automatic rotation replaces the encrypted key payload'
+        ok ((show (on $sb B auto-sync-worker.nu) 'B receives rotated key').exit_code == 0) 'Peer automatic pull receives the rotated key'
+        ok ((open --raw $ssh_b) == (open --raw $ssh_a)) 'Both PCs converge on the rotated private-key bytes'
+        "-----BEGIN OPENSSH PRIVATE KEY-----
+AUTOMATIC-KEY-THREE
+-----END OPENSSH PRIVATE KEY-----
+" | save --force $ssh_a
+        on $sb A auto-sync-worker.nu | ignore
+        cp --force $ssh_a $ssh_b
+        '# independent local file edit after exact key convergence' | save --force ($sb | path join B home '.gitconfig')
+        let converged_cipher = (open --raw $ssh_cipher | hash sha256)
+        on $sb B auto-sync-worker.nu | ignore
+        ok (not ($sb | path join B home '.config' dotfiles 'SYNC-CONFLICT.txt' | path exists)) 'An exactly converged incoming key does not block publishing another local setting'
+        ok ((open --raw $ssh_cipher | hash sha256) == $converged_cipher) 'Converged-key publishing preserves the newer ciphertext bytes'
+        on $sb A auto-sync-worker.nu | ignore
+        ok ((open --raw ($sb | path join A home '.gitconfig')) | str contains 'independent local file edit') 'Other local changes propagate after exact key convergence'
+    }
+
     # ---- reverse direction: B edits rpool + crypt password, A pulls ----
     with-env (machine-env $sb "B") { ^rpool remote-root set store /tmp/rpool-e2e-other | complete | ignore }
     let pw3 = (obscure "e2e-password-three")
     open --raw ($sb | path join "B" "rclone.conf") | str replace $"password = ($pw2)" $"password = ($pw3)" | save --force ($sb | path join "B" "rclone.conf")
     ok ((dotpush $sb "B" "B push").exit_code == 0) "B dotpush succeeded"
+    let a_config = ($sb | path join A home '.config' dotfiles config.nuon)
+    open $a_config | upsert sync {enabled: true interval_minutes: 1 auto_push: true auto_pull: true conflict_policy: 'stop' stability_delay_seconds: 0 prune_extras: false} | to nuon | save --force $a_config
+    let automatic = (show (on $sb A auto-sync-worker.nu) 'A automatic latest pull')
+    ok ($automatic.exit_code == 0) 'Automatic latest worker completed'
+    ok (not ($sb | path join A home '.config' dotfiles 'SYNC-CONFLICT.txt' | path exists)) 'One-sided incoming settings do not require conflict selection'
     ok ((dotpull $sb "A" "A pull").exit_code == 0) "A dotpull succeeded"
     ok ((roots $sb "A") | str contains "rpool-e2e-other") "A received B rpool settings"
     ok ((open --raw ($sb | path join "A" "rclone.conf")) | str contains $"password = ($pw3)") "A received B crypt password"
     ok ((dotpush $sb "A" "A push after pull").exit_code == 0) "A dotpush after pull has no conflict"
     ok (verify-ok (verify $sb "A")) "dotctl verify on A reports in sync after round trip"
+    let live_before = (roots $sb A)
+    let payload_before = (open --raw ($private | path join rpool config portable-config.json) | hash sha256)
+    let meta = (show (on $sb B write-sync-meta.nu '--action' metadata-only) 'B metadata-only update')
+    ok ($meta.exit_code == 0) 'Metadata-only revision was written'
+    ok ((show (on $sb A auto-sync-worker.nu) 'A metadata-only adoption').exit_code == 0) 'Metadata-only differences reconcile automatically'
+    ok ((roots $sb A) == $live_before and (open --raw ($private | path join rpool config portable-config.json) | hash sha256) == $payload_before) 'Converged adoption changes neither live RPool settings nor portable payload'
+    ok (not ($sb | path join A home '.config' dotfiles 'SYNC-CONFLICT.txt' | path exists)) 'Metadata-only changes do not leave a false conflict'
 
     # Wrong key on B: identity no longer matches the vault recipient.
     let b_identity = ($sb | path join "B" "home" ".config" "dotfiles" "age" "identity.txt")
@@ -207,6 +263,24 @@ def scenario [rclone_sync: bool keep: bool] {
         ok ($tv.exit_code == 0 and (($tv.stdout | from json).rclone.status == "token-refresh")) "OAuth token-only change is reported as normal refresh"
     }
 
+    if not $rclone_sync {
+        ok ((show (shim-call $sb A 'dotvault ssh-key remove shared_test') 'A removes selected key from sync').exit_code == 0) 'Selected key can be removed from synchronization'
+        on $sb A auto-sync-worker.nu | ignore
+        ok (not ($sb | path join A home '.config' dotfiles 'SYNC-CONFLICT.txt' | path exists)) 'Removing a selected key does not create a local/cloud conflict'
+        on $sb B auto-sync-worker.nu | ignore
+        ok ($sb | path join B home '.ssh' shared_test | path exists) 'Unenrollment does not delete the peer private key'
+    }
+    # Protected files remain tracked even when their feature is disabled.
+    ok ((dotpull $sb B 'B aligns before protected-file regression').exit_code == 0) 'Peer aligned before protected-file test'
+    let config = ($sb | path join A home '.config' dotfiles config.nuon)
+    open $config | upsert features.git_config false | to nuon | save --force $config
+    ok ((on $sb A update-sync-state.nu).exit_code == 0) 'Disabled-feature fixture records its baseline before edits'
+    '# protected local edit while git feature disabled' | save --force ($sb | path join A home '.gitconfig')
+    '# changed cloud git config' | save --force ($sb | path join B home '.gitconfig')
+    ok ((dotpush $sb B 'B publishes protected cloud change').exit_code == 0) 'Peer publishes independent protected-file change'
+    on $sb A auto-sync-worker.nu | ignore
+    ok ((open --raw ($sb | path join A home '.gitconfig')) | str contains 'protected local edit') 'Automatic latest pull preserves a locally edited protected file with its feature disabled'
+    ok ($sb | path join A home '.config' dotfiles 'SYNC-CONFLICT.txt' | path exists) 'Real independent protected-file changes require an explicit choice'
     if $keep { print $"[info] sandbox kept: ($sb)" } else { rm --recursive --force $sb }
 }
 
