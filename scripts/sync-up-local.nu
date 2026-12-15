@@ -7,7 +7,7 @@ const CONSOLE = path self ./modules/console.nu
 const WIREGUARD = path self ./modules/wireguard-sync.nu
 use $WIREGUARD [capture-wireguard]
 const SSH_KEYS = path self ./modules/ssh-key-sync.nu
-use $SSH_KEYS [capture-ssh-keys]
+use $SSH_KEYS [capture-ssh-keys assert-auto-ssh-ready assert-auto-ssh-not-managed]
 const PROVIDER = path self ./modules/sync-provider.nu
 use $PROVIDER [workspace-manifest]
 use $SUBPROCESS [run-command command-failure-message]
@@ -63,6 +63,8 @@ def main [] {
 
     # Reject accidentally managed machine-local config before any capture/re-add.
     workspace-manifest $data_root | ignore
+    assert-auto-ssh-ready $data_root
+    assert-auto-ssh-not-managed $data_root
 
     if $context.maintenance.snapshots_enabled {
         run-script $tools_root "create-snapshot.nu" "--label" "pre-push" "--quiet"
@@ -84,7 +86,7 @@ def main [] {
     # the ordinary chezmoi tree. Only the age-encrypted bundle is published.
     capture-wireguard $data_root | ignore
 
-    # Explicitly enrolled SSH private keys, encrypted to the vault recipients.
+    # Explicitly enrolled keys and candidates from the approved SSH scope.
     capture-ssh-keys $data_root
 
     print-info ("Private data: " + ($data_root | into string))

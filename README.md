@@ -1,6 +1,4 @@
-# Initial-setup v0.27.0
-
-> 0.27.0 candidate source; not yet a published release.
+# Initial-setup v0.27.1
 
 Initial-setup is a cross-platform development-environment bootstrap and configuration synchronization project for Windows, Linux, macOS, and WSL.
 
@@ -45,7 +43,23 @@ changed, run `nu --no-config-file scripts/refresh-commands.nu` once.
 
 ## Encrypted settings snapshots
 
-On supported POSIX hosts, `dotctl encrypted` provides preview, opt-in full-payload age backup, and recovery to a new local folder. New files in approved SSH/rclone scopes are discovered automatically within that scope. This is separate from legacy `dotctl backup`, which makes a local private-source snapshot. Read [policy, migration and recovery](SEALED-SETTINGS.md) before enabling the feature. Set machine-specific work folders through `dotctl config local work-folder`; these paths override shared defaults locally and never travel in a snapshot.
+On supported POSIX hosts, `dotctl advanced encrypted` provides preview, opt-in full-payload age backup, and recovery to a new local folder. New files in approved SSH/rclone scopes are discovered automatically within that scope. This is separate from legacy `dotctl backup`, which makes a local private-source snapshot. Read [policy, migration and recovery](SEALED-SETTINGS.md) before enabling the feature. Set machine-specific work folders through `dotctl config local work-folder`; these paths override shared defaults locally and never travel in a snapshot.
+
+## Everyday commands
+
+Run `dotctl` for the short list. `dotctl sync`, `status`, `diff` and `config ssh` cover normal shared-directory sync; recovery and diagnostics stay under `dotctl`. `newproj`, `rpool-install` and the original four sync aliases remain available. Optional and older commands use `dotctl advanced <old command> [arguments]`. After a Git update to 0.27.1, refresh the command shim on each machine and restart the shell; see the [command reference](docs/wiki/Command-Reference.md).
+
+## Selective encryption with a shared private directory
+
+For the directory provider, keep ordinary managed settings in the existing private/ source. To automatically include SSH private keys without enrolling them individually, approve the scope once on each writer:
+
+~~~nu
+dotctl config ssh --preview
+dotctl config ssh --enable-auto
+dotctl sync
+~~~
+
+This is off by default and separate from whole-payload encrypted mode. A preview counts eligible top-level files under this machine's ~/.ssh; enabling binds the approval to this directory provider and current age recipients. Normal sync and configured automatic pushes detect newly added supported keys, verify that their age ciphertext decrypts to the original bytes, and publish under private/secrets/ssh/. Same-name conflicts stop instead of replacing another device's key. Use `dotctl config ssh --exclude NAME` on the conflicting device to keep both copies and synchronize the rest; `--include NAME` removes that local exception without authorizing replacement. Symlinks, nested entries, public keys, PuTTY files and local SSH configuration are not auto-enrolled. There is no whole-home scan. Existing local-only settings and the age identity are never added. rclone capture still requires its existing feature setting. Disabling automatic discovery keeps already-enrolled keys.
 
 ## Safe manual synchronization behavior
 

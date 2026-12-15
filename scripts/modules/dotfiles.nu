@@ -2,6 +2,8 @@ const CORE = path self ./core.nu
 use $CORE [nu-home machine-context encrypted-sync-configured encrypted-sync-policy]
 const MACHINE_CONFIG = path self ./machine-config.nu
 use $MACHINE_CONFIG [work-folder set-work-folder]
+const SSH_SCOPE = path self ./ssh-key-sync.nu
+use $SSH_SCOPE [ssh-auto-summary set-ssh-auto set-ssh-exclusion]
 const CLOUD_SETTINGS = path self ./cloud-wins-config.nu
 use $CLOUD_SETTINGS [cloud-mode-active]
 # ============================================================
@@ -1068,30 +1070,35 @@ def cmd-cloud-help [] {
 # use should prefer this smaller `dotctl ...` surface.
 export def dotctl [] {
     print-heading "Initial-setup"
-    print-text "info" "Routine commands"
-    print-command "dotctl status                  # sync/provider summary"
-    print-command "dotctl diff                    # managed-file diff"
-    print-command "dotctl push                    # local -> private source"
-    print-command "dotctl pull                    # private source -> local; verified backup is automatic"
-    print-command "dotctl sync                    # run one configured sync cycle"
-    print-command "dotctl config                  # edit machine configuration"
-    print-command "dotctl doctor                  # diagnose local health"
-    print-command "dotctl verify                  # check rclone/rpool match the private source (read-only)"
-    print-command "dotctl update                  # guarded maintenance"
+    print-text "info" "Daily sync"
+    print-command "dotctl status / dotctl diff    # inspect before changing settings"
+    print-command "dotctl sync                    # run the configured sync cycle"
+    print-command "dotctl push / dotctl pull      # explicitly choose a direction"
+    print-command "dotctl resolve                 # review protected-file conflicts"
     print ""
-    print-text "info" "Recovery / configuration"
-    print-command "dotctl encrypted               # age-encrypted settings: preview, backup, and restore"
-    print-command "dotctl backup                  # legacy local snapshot of the private source"
-    print-command "dotctl restore --list          # list/restore snapshots"
-    print-command "dotctl preflight --diff        # review before changing state"
-    print-command "dotctl config rclone           # encrypted rclone readiness/capture/restore"
-    print-command "dotctl config rpool            # portable rpool configuration"
-    print-command "dotctl config wireguard        # encrypted native WireGuard synchronization"
-    print-command "dotctl config vault            # encrypted-vault status"
+    print-text "info" "Configuration and recovery"
+    print-command "dotctl config ssh              # one-time approval for automatic age SSH enrollment"
+    print-command "dotctl config rclone           # encrypted rclone readiness"
+    print-command "dotctl config local work-folder  # machine-local project paths"
+    print-command "dotctl backup / dotctl restore --list"
+    print-command "dotctl doctor / dotctl verify  # diagnostics and verification"
     print ""
-    print-text "warn" "Legacy dot* commands remain supported for advanced/compatibility workflows."
-    print-text "muted" "See docs/wiki/Command-Reference.md for the complete command inventory."
+    print-text "muted" "Tools: newproj, rpool-install, dotctl version, dotctl update."
+    print-text "muted" "Rare or older commands: dotctl advanced."
 }
+
+# Find optional tools that are not installed as standalone shell commands.
+export def "dotctl advanced" [] {
+    print 'Advanced and compatibility commands: dotctl advanced <command> [arguments]'
+    print 'Examples: dotctl advanced dotvault rekey --help; dotctl advanced dotlocalrestore --help'
+    print 'See docs/wiki/Command-Reference.md for the complete inventory.'
+}
+
+# Show the installed source version.
+export def "dotctl version" [] { dotversion }
+
+# Resolve protected-file conflicts without using legacy syntax.
+export def "dotctl resolve" [--policy] { dotresolve --policy=$policy }
 
 # Show synchronization and chezmoi state.
 export def "dotctl status" [] { cmd-status }
@@ -1213,6 +1220,21 @@ export def "dotctl config local work-folder" [name: string = "default" --set: st
 
 # Edit machine-local shell secrets.
 export def "dotctl config secrets" [] { cmd-config-secrets }
+
+# Approve the standard SSH scope once, or inspect/disable the local policy.
+export def "dotctl config ssh" [
+    --enable-auto # Approve future supported top-level ~/.ssh keys for this machine and vault.
+    --disable-auto # Stop automatic discovery; no existing files are removed.
+    --preview # Read-only scope/count preview; does not enroll or publish.
+    --exclude: string # Keep both copies of a key; skip capture and restore on this device.
+    --include: string # Clear a local exclusion; never overwrite a conflicting key.
+] {
+    let actions = ([$enable_auto $disable_auto $preview ($exclude != null) ($include != null)] | where {|x| $x } | length)
+    if $actions > 1 { error make {msg: 'Use one SSH scope option at a time.'} }
+    if $exclude != null { return (set-ssh-exclusion $exclude true) }
+    if $include != null { return (set-ssh-exclusion $include false) }
+    if $enable_auto or $disable_auto { set-ssh-auto $enable_auto } else { ssh-auto-summary --preview=$preview }
+}
 
 # Inspect or manually synchronize the encrypted rclone configuration.
 export def "dotctl config rclone" [

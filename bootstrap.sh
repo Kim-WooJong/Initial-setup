@@ -334,9 +334,9 @@ section "Bootstrap complete"
 printf 'Nushell runtime : %s\n' "$NU_RUNTIME"
 printf 'Version         : %s\n' "$INITIAL_SETUP_NU_SESSION_VERSION"
 printf 'Profile         : %s\n' "${PROFILE:-saved}"
-printf '\nReady commands:\n  nu\n  dotdoctor\n  dotstatus\n\n'
+printf '\nReady commands:\n  nu\n  dotctl doctor\n  dotctl status\n\n'
 if [ "$(uname -s)" = "Linux" ] && linux_is_wsl; then
-    printf 'WSL note: automatic sync uses systemd --user when available; otherwise manual `dotsync` remains available.\n'
+    printf 'WSL note: automatic sync uses systemd --user when available; otherwise manual `dotctl sync` remains available.\n'
 fi
 
 if [ "$ENTER_SHELL" -eq 1 ] && [ -t 0 ] && [ -t 1 ]; then

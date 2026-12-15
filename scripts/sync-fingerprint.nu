@@ -8,7 +8,7 @@ use $SUBPROCESS [run-command]
 use $RPOOL_MODULE [rpool-sync-status rpool-local-hash]
 use $WIREGUARD_MODULE [wireguard-local-hash]
 const SSH_KEYS = path self ./modules/ssh-key-sync.nu
-use $SSH_KEYS [ssh-local-components]
+use $SSH_KEYS [ssh-local-components ssh-auto-fingerprint-entries]
 const PROTECTED = path self ./modules/conflicts.nu
 use $PROTECTED [load-conflict-policy target-path]
 
@@ -329,7 +329,7 @@ def main [
     }
     let entries = (
         if $kind == "local" {
-            local-entries
+            local-entries | append (ssh-auto-fingerprint-entries)
         } else {
             error make {
                 msg: "Use --kind local or --kind cloud."

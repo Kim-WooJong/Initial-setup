@@ -5,7 +5,8 @@
 *.sh text eol=lf
 *.nu text eol=lf
 *.nuon text eol=lf
-*.ps1 text eol=crlf
+# PowerShell source uses LF so Git checkouts and release archives hash identically.
+*.ps1 text eol=lf
 *.bat text eol=crlf
 # Binary assets must never be line-ending converted.
 *.ttf binary

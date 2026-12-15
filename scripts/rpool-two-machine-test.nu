@@ -170,7 +170,7 @@ def scenario [rclone_sync: bool keep: bool] {
 AUTOMATIC-KEY-ONE
 -----END OPENSSH PRIVATE KEY-----
 " | save $ssh_a
-        let selected = (show (shim-call $sb A 'dotvault ssh-key select --names shared_test') 'A selected-key enrollment')
+        let selected = (show (shim-call $sb A 'dotctl advanced dotvault ssh-key select --names shared_test') 'A selected-key enrollment')
         ok ($selected.exit_code == 0) 'Only the selected fixture key is enrolled through real CLI'
         ok ((show (on $sb A auto-sync-worker.nu) 'A adopts selected-key baseline').exit_code == 0) 'Selection converges without a false local/cloud conflict'
         ok ((show (on $sb B auto-sync-worker.nu) 'B receives selected key').exit_code == 0) 'Peer automatic latest pull handles a newly enrolled key'
@@ -198,6 +198,35 @@ AUTOMATIC-KEY-THREE
         ok ((open --raw $ssh_cipher | hash sha256) == $converged_cipher) 'Converged-key publishing preserves the newer ciphertext bytes'
         on $sb A auto-sync-worker.nu | ignore
         ok ((open --raw ($sb | path join A home '.gitconfig')) | str contains 'independent local file edit') 'Other local changes propagate after exact key convergence'
+
+        ^chmod 600 $ssh_a
+        let setup_scope = (show (shim-call $sb A 'dotctl config ssh --enable-auto') 'A one-time SSH scope approval')
+        ok ($setup_scope.exit_code == 0) 'A can approve the SSH scope through its installed dotctl shim'
+        let new_a = ($sb | path join A home '.ssh' id_future_fixture)
+        let new_b = ($sb | path join B home '.ssh' id_future_fixture)
+        let new_cipher = ($private | path join secrets ssh id_future_fixture.age)
+        ok (not ($new_cipher | path exists)) 'Scope approval alone did not publish a new key'
+        "-----BEGIN OPENSSH PRIVATE KEY-----\nSYNTHETIC-FUTURE-KEY\n-----END OPENSSH PRIVATE KEY-----\n" | save $new_a
+        ^chmod 600 $new_a
+        let cycle = (show (shim-call $sb A 'dotctl sync') 'A dotctl sync detects unregistered key')
+        ok ($cycle.exit_code == 0 and ($new_cipher | path exists)) 'dotctl sync published a key created after approval, with no per-key command'
+        ok ((open --raw $new_cipher | into binary | bytes at 0..<21 | decode utf-8) == 'age-encryption.org/v1') 'The new key appears in the shared tree only as an age file'
+        let peer = (show (shim-call $sb B 'dotctl sync') 'B dotctl sync receives newly discovered key')
+        ok ($peer.exit_code == 0 and ($new_b | path exists)) 'Peer sync restored the newly published key without its own enrollment command'
+        ok ((open --raw $new_b) == (open --raw $new_a)) 'Peer receives byte-identical synthetic key content'
+        let existing_cipher = (open --raw $new_cipher | hash sha256)
+        let local_only = "-----BEGIN OPENSSH PRIVATE KEY-----\nPEER-LOCAL-KEY-ONLY\n-----END OPENSSH PRIVATE KEY-----\n"
+        $local_only | save --force $new_b
+        ok ((show (shim-call $sb B 'dotctl config ssh --exclude id_future_fixture') 'B keeps both same-name keys').exit_code == 0) 'B locally excludes a name without deleting its published copy'
+        let followup_a = ($sb | path join A home '.ssh' id_next_fixture)
+        let followup_b = ($sb | path join B home '.ssh' id_next_fixture)
+        "-----BEGIN OPENSSH PRIVATE KEY-----\nSYNTHETIC-NEXT-KEY\n-----END OPENSSH PRIVATE KEY-----\n" | save $followup_a
+        ^chmod 600 $followup_a
+        ok ((show (shim-call $sb A 'dotctl sync') 'A publishes another new key').exit_code == 0) 'A continues automatic enrollment after the peer exclusion'
+        let next = (show (shim-call $sb B 'dotctl sync') 'B sync with one device-local name')
+        ok ($next.exit_code == 0 and ($followup_b | path exists)) 'B receives other keys without trying to replace the excluded one'
+        ok ((open --raw $new_b) == $local_only and (open --raw $new_cipher | hash sha256) == $existing_cipher) 'Both versions of the excluded key are preserved'
+        ok ((open --raw $followup_a) == (open --raw $followup_b)) 'Other keys continue to synchronize after explicit local exclusion'
     }
 
     # ---- reverse direction: B edits rpool + crypt password, A pulls ----
@@ -238,9 +267,9 @@ AUTOMATIC-KEY-THREE
     ok (($readiness.stdout | ansi strip) | str contains "MISMATCH") "rclone readiness shows the key mismatch"
     if $rclone_sync {
         # The user's case: keep B's new key, rekey the vault to it, re-push.
-        let preview = (shim-call $sb "B" "dotvault rekey")
-        ok ($preview.exit_code == 0 and (open --raw ($sb | path join "B" "home" ".config" "dotfiles" "vault.nuon") | str contains (^age-keygen -y $other | str trim) | not $in)) "dotvault rekey preview changes nothing"
-        ok ((show (shim-call $sb "B" "dotvault rekey --execute") "B rekey").exit_code == 0) "dotvault rekey --execute sets this identity as recipient"
+        let preview = (shim-call $sb "B" "dotctl advanced dotvault rekey")
+        ok ($preview.exit_code == 0 and (open --raw ($sb | path join "B" "home" ".config" "dotfiles" "vault.nuon") | str contains (^age-keygen -y $other | str trim) | not $in)) "dotctl advanced dotvault rekey preview changes nothing"
+        ok ((show (shim-call $sb "B" "dotctl advanced dotvault rekey --execute") "B rekey").exit_code == 0) "dotctl advanced dotvault rekey --execute sets this identity as recipient"
         ok ((dotpush $sb "B" "B push after rekey").exit_code == 0) "dotpush after rekey succeeds"
         let after = (verify $sb "B")
         if not (verify-ok $after) { print $after.stdout }
@@ -264,7 +293,7 @@ AUTOMATIC-KEY-THREE
     }
 
     if not $rclone_sync {
-        ok ((show (shim-call $sb A 'dotvault ssh-key remove shared_test') 'A removes selected key from sync').exit_code == 0) 'Selected key can be removed from synchronization'
+        ok ((show (shim-call $sb A 'dotctl advanced dotvault ssh-key remove shared_test') 'A removes selected key from sync').exit_code == 0) 'Selected key can be removed from synchronization'
         on $sb A auto-sync-worker.nu | ignore
         ok (not ($sb | path join A home '.config' dotfiles 'SYNC-CONFLICT.txt' | path exists)) 'Removing a selected key does not create a local/cloud conflict'
         on $sb B auto-sync-worker.nu | ignore

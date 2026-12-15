@@ -10,7 +10,7 @@
 const DOTFILES = path self ./modules/dotfiles.nu
 const COMMAND_RUNTIME = path self ./modules/command-runtime.nu
 use $DOTFILES *
-use $COMMAND_RUNTIME [COMMAND_SHIM_VERSION command-signatures command-signatures-hash]
+use $COMMAND_RUNTIME [COMMAND_SHIM_VERSION command-signatures command-signatures-hash routine-command-signatures]
 
 def current-signatures [] {
     let names = (scope modules | where name == "dotfiles" | first | get commands.name)
@@ -98,11 +98,27 @@ def --wrapped main [...argv: string] {
     let args = ($argv | skip 3)
     let refresh = ("nu --no-config-file " + (($DOTFILES | path dirname | path dirname | path join "refresh-commands.nu") | to nuon) + ", then restart Nushell")
 
-    if $shim_version != $COMMAND_SHIM_VERSION or $shim_hash != (command-signatures-hash $sigs) {
+    let routine = (routine-command-signatures $sigs)
+    let accepted_hashes = [(command-signatures-hash $routine) (command-signatures-hash $sigs)]
+    if $shim_version != $COMMAND_SHIM_VERSION or $shim_hash not-in $accepted_hashes {
         print --stderr $"(ansi yellow)[warn](ansi reset) Installed Initial-setup commands are older than this checkout \(new/changed commands or flags\). Run: ($refresh)."
     }
-    let found = ($sigs | where name == $name)
-    if ($found | is-empty) { fail $"`($name)` is not provided by this checkout. Run: ($refresh)." }
-    let call = (build-call ($found | first) $args)
+    # Longest recognized hidden name wins. Surplus tokens still pass through
+    # the existing signature parser and NUON-literal argument construction.
+    let request = if $name == 'dotctl advanced' and not ($args | is-empty) and ($args | first) not-in ['--help' '-h'] {
+        let public = ($routine | get name)
+        let advanced_args = if ($args | first) == 'encrypted' { ['dotctl'] | append $args } else { $args }
+        let matches = ($sigs | where {|s| $s.name not-in $public } | each {|s|
+            let words = ($s.name | split row ' ')
+            let count = ($words | length)
+            if ($advanced_args | first $count) == $words { {name: $s.name count: $count} } else { null }
+        } | compact | sort-by count --reverse)
+        if ($matches | is-empty) { fail 'Unknown advanced command. Run dotctl advanced for the command reference.' }
+        let selected = ($matches | first)
+        {name: $selected.name args: ($advanced_args | skip $selected.count)}
+    } else { {name: $name args: $args} }
+    let found = ($sigs | where name == $request.name)
+    if ($found | is-empty) { fail $"($request.name) is not provided by this checkout. Run: ($refresh)." }
+    let call = (build-call ($found | first) $request.args)
     exec $nu.current-exe --no-config-file -c $"use ($DOTFILES | to nuon) *\n($call)"
 }

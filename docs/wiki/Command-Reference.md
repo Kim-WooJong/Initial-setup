@@ -2,7 +2,7 @@
 
 ## Routine `dotctl` interface
 
-New interactive workflows should use `dotctl`. For whole-payload age backups, see [`dotctl encrypted`](../../SEALED-SETTINGS.md); the legacy `dotctl backup` remains a local private-source snapshot. The default surface is intentionally small; the older `dot*` commands remain available for advanced workflows and compatibility with existing scripts.
+Use `dotctl` for ordinary synchronization and configuration. The installed shell keeps a compact command set. Older sync scripts can still use `dotpush`, `dotpull`, `dotsync`, and `dotresolve`; other older tools run through `dotctl advanced <old command> [arguments]`. For optional whole-payload age backups, use [`dotctl advanced encrypted`](../../SEALED-SETTINGS.md).
 
 | Command | Role |
 |---|---|
@@ -14,12 +14,9 @@ New interactive workflows should use `dotctl`. For whole-payload age backups, se
 | `dotctl config` | Edit the machine configuration. |
 | `dotctl doctor` | Diagnose installation, configuration, schema, provider, and encrypted-rclone readiness. |
 | `rpool-install` | Install/update the RPool binary from its public GitHub releases into `~/.cargo/bin` (checksum-verified). `--version vX.Y.Z` or an explicit prerelease such as `--version v2.23.0-rc.1` (leading `v` optional; default: latest stable release), `--check` to compare only. Manual, no auto-update. |
-| `dotvault ssh-key add-all` | Enroll every private key found in `~/.ssh` at once (skips `.pub`, certs, `config`, `known_hosts`, PuTTY `.ppk`); idempotent. |
-| `dotvault ssh-key add <name>` | Enroll an SSH private key (`~/.ssh/<name>`): encrypt it to the vault recipients and add it to the synced manifest. `dotpush` publishes it. |
-| `dotvault ssh-key remove <name>` | Stop syncing an SSH key (keeps the local key in `~/.ssh`). |
-| `dotvault ssh-key list` | List enrolled SSH keys and whether each is published/public/present locally. |
-| `dotvault edit-identity` | Open the age vault identity in an editor (default nvim) to set it to another machine's shared private key; creates it owner-only if missing, re-restricts permissions, validates it, and reports whether it matches the vault recipient. Local only; never prints the secret. |
-| `dotvault rekey` | After an age key mismatch, make this machine's identity the only vault recipient (preview; `--execute` to apply), then `dotpush` re-encrypts. |
+| `dotctl config ssh --enable-auto` | One-time, device-local approval to automatically age-encrypt new SSH keys during an eligible `dotctl sync`. |
+| `dotctl resolve` | Review protected-file conflicts before making either side authoritative. |
+| `dotctl version` | Show the installed source version. |
 | `dotctl verify` | Read-only: check that this machine's `rclone.conf` and rpool settings/crypt passwords match the private source (`--json` for machine-readable output; exit 1 on a difference). |
 | `dotctl update` | Run guarded project/tool/config maintenance. |
 
@@ -37,6 +34,7 @@ These commands are part of the canonical `dotctl` namespace but are used less fr
 | `dotctl config local` | Edit machine-local Nushell overrides. |
 | `dotctl config local work-folder [name] [--set PATH]` | Resolve or set a named path in the existing machine-only `config.local.work_folders` record. |
 | `dotctl config secrets` | Edit machine-local shell secret autoload configuration. |
+| `dotctl config ssh` | Inspect or approve automatic age enrollment of supported top-level `~/.ssh` keys for this machine. |
 | `dotctl config rclone` | Show encrypted-rclone readiness. `--capture`/`--restore` use the same safe implementations as normal push/pull. |
 | `dotctl config rpool` | Show or manually capture/restore rpool's portable, non-secret configuration. |
 | `dotctl config vault` | Show encrypted-vault status. |
@@ -48,7 +46,7 @@ With `rclone_config` enabled, `dotctl push` encrypts the active rclone configura
 
 ## Advanced and compatibility commands
 
-The commands below remain supported, but routine interactive use should prefer `dotctl`. Compatibility wrappers share the same canonical implementation where an equivalent `dotctl` command exists.
+The tables list the original command names. Except for the four direct sync/recovery aliases noted above and `newproj`, invoke an old name as `dotctl advanced <old command> [arguments]`, e.g. `dotctl advanced dotvault rekey --help`. The underlying compatibility implementations remain available; they are no longer installed as standalone shell commands.
 
 ### Synchronization, recovery, and conflict handling
 
@@ -136,9 +134,8 @@ Examples:
 
 ```nu
 dotctl config rclone <Tab>
-dotvault <Tab>
-dotbackend <Tab>
-dotcloud <Tab>
+dotctl config ssh <Tab>
+dotctl advanced
 ```
 
 Value completion is available for selected constrained arguments such as snapshot names, local-backup names, setup run IDs, release modes, project kinds, and plan directions.
@@ -149,16 +146,16 @@ Use this only when an additional rclone revision store is required without chang
 
 ```nu
 # One-time explicit target; save it after reviewing the path.
-dotrpush --remote "proton:Initial-setup-store" --save-remote
+dotctl advanced dotrpush --remote "proton:Initial-setup-store" --save-remote
 
 # Later calls can reuse ~/.config/dotfiles/rclone-sync.nuon.
-dotrpush
-dotrpull
+dotctl advanced dotrpush
+dotctl advanced dotrpull
 
 # Advanced apply controls remain available on the compatibility transport.
-dotrpull --backup
-dotrpull --force
-dotrpull --prune
+dotctl advanced dotrpull --backup
+dotctl advanced dotrpull --force
+dotctl advanced dotrpull --prune
 ```
 
 `dotrpush` publishes the current private-source snapshot as-is. It does not recapture live files into the normal provider source. `dotrpull` fetches into verified temporary staging and applies from that staging. This explicit transport keeps its provider baseline separate and does not advance the normal synchronization baseline.
@@ -167,8 +164,9 @@ dotrpull --prune
 
 - `dotctl sync`: synchronize proven latest directory-provider changes; ambiguous edits require a choice.
 - `dotctl push --local-wins`: intentionally choose local authority with incoming recovery copy.
-- `dotvault ssh-key candidates`: show candidate names and status only.
-- `dotvault ssh-key select [--names name1,name2] [--overwrite] [--dry-run]`: enroll only selected names.
-- `dotvault ssh-key add NAME [--overwrite] [--dry-run]`: enroll/rotate one chosen name with encrypted replacement backup.
+- `dotctl config ssh --preview` reports the SSH scope and eligible count without enrolling keys. `dotctl config ssh --enable-auto` approves that scope once for this device, current shared directory provider and age recipients. The next eligible `dotctl sync` captures new keys automatically; no per-key selection needed. `--disable-auto` stops discovery but preserves already-enrolled keys. For same-name conflicts, `--exclude NAME` skips both capture and restore of that name on this device without deleting either copy. `--include NAME` clears the device-local exception; normal conflict guards still apply.
+- `dotctl advanced dotvault ssh-key candidates`: show candidate names and status only (manual workflow).
+- `dotctl advanced dotvault ssh-key select [--names name1,name2] [--overwrite] [--dry-run]`: enroll only selected names.
+- `dotctl advanced dotvault ssh-key add NAME [--overwrite] [--dry-run]`: enroll/rotate one chosen name with encrypted replacement backup.
 
 After updating signatures, run `nu scripts/refresh-commands.nu` from the updated checkout and reload the installed command shim when warned.

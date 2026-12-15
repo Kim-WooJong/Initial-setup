@@ -26,6 +26,16 @@ export def command-signatures [rows: table] {
     } | sort-by name
 }
 
+# Default installation omits the optional command families. Existing shims
+# remain compatible; hidden commands can be dispatched via dotctl advanced.
+export def routine-command-signatures [sigs: list] {
+    let compatibility = [dotpush dotpull dotsync dotresolve newproj rpool-install]
+    $sigs | where {|s|
+        let primary = (($s.name | str starts-with 'dotctl ') and $s.name not-in ['dotctl encrypted' 'dotctl config wireguard' 'dotctl config secrets'] and not ($s.name | str starts-with 'dotctl encrypted '))
+        $s.name == 'dotctl' or $s.name in $compatibility or $primary
+    }
+}
+
 # Hash of command names + parameters only: description edits do not mark the
 # installed shim as outdated, signature changes do.
 export def command-signatures-hash [sigs: list] {
@@ -103,5 +113,5 @@ export def checkout-command-signatures [tools_root: path] {
 }
 
 export def generate-command-shim [tools_root: path] {
-    render-command-shim (checkout-command-signatures $tools_root)
+    render-command-shim (routine-command-signatures (checkout-command-signatures $tools_root))
 }

@@ -246,21 +246,21 @@ CLI-FIXTURE
         if $refresh.exit_code != 0 {print --stderr $refresh.stderr}
         check ($refresh.exit_code == 0) 'Selected-key CLI fixture installs the real command shim'
     }
-    let list = (cli-call $home 'dotvault ssh-key candidates')
+    let list = (cli-call $home 'dotctl advanced dotvault ssh-key candidates')
     check ($list.exit_code == 0 and ($list.stdout | str contains first_key) and not ($list.stdout | str contains 'PRIVATE KEY')) 'Candidate command works through shim without plaintext'
-    let preview = (cli-call $home 'dotvault ssh-key select --names first_key --dry-run')
+    let preview = (cli-call $home 'dotctl advanced dotvault ssh-key select --names first_key --dry-run')
     if $preview.exit_code != 0 {print --stderr $preview.stderr}
     check ($preview.exit_code == 0 and not ($root | path join secrets ssh first_key.age | path exists)) 'Real selection CLI preview enrolls nothing'
-    let selected = (cli-call $home 'dotvault ssh-key select --names first_key')
+    let selected = (cli-call $home 'dotctl advanced dotvault ssh-key select --names first_key')
     if $selected.exit_code != 0 {print --stderr $selected.stderr}
     check ($selected.exit_code == 0 and (enrolled-keys $root) == [first_key]) 'Real shim enrolls only the named subset'
     let snapshot = (workspace-manifest $root)
-    let invalid = (cli-call $home 'dotvault ssh-key select --names ../unsafe')
+    let invalid = (cli-call $home 'dotctl advanced dotvault ssh-key select --names ../unsafe')
     check ($invalid.exit_code != 0 and (workspace-manifest $root) == $snapshot) 'Invalid selected names cannot mutate payloads'
-    let tty = (cli-call $home 'dotvault ssh-key select')
+    let tty = (cli-call $home 'dotctl advanced dotvault ssh-key select')
     check ($tty.exit_code != 0 and (workspace-manifest $root) == $snapshot) 'Headless selection fails without waiting or enrolling all'
     check (not ($home | path join '.config' dotfiles locks operation.lock | path exists)) 'Refused selection releases operation lock'
-    let multiple = (cli-call $home "dotvault ssh-key select --names 'first_key,second_key'")
+    let multiple = (cli-call $home "dotctl advanced dotvault ssh-key select --names 'first_key,second_key'")
     check ($multiple.exit_code == 0 and (enrolled-keys $root) == [first_key second_key]) 'Real CLI accepts a quoted multi-name selection without a variadic parser mismatch'
     if not (which ssh-keygen | is-empty) {
         let real = ($home | path join '.ssh' generated)

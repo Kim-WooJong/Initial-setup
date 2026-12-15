@@ -1,4 +1,4 @@
-# Sealed settings snapshots (0.27.0 candidate)
+# Sealed settings snapshots (advanced)
 
 Sealed sync is an **opt-in** whole-payload backup transport. It writes only age ciphertext and format metadata to a dedicated folder managed by your existing filesystem cloud client. It requires Python 3.9+, age, age-keygen and an owner-only local state directory. It targets macOS and Linux filesystems supporting no-follow directory operations, atomic same-directory hard links, and owner-only permissions. Native Windows is disabled for this feature until equivalent ACL, reparse-point and publication guarantees are implemented. The legacy commands are unchanged on an unenrolled machine.
 
@@ -9,10 +9,10 @@ Use a new, empty cloud-client folder separate from the old private source, Git c
 Example (replace placeholders, after reviewing the locations):
 
 ~~~nu
-dotctl encrypted configure --store /path/to/cloud/SealedSettings --identity /local/secure/identity.txt --recipient age1... --device machine-a --ssh --rclone --settings /local/approved/private
-dotctl encrypted preview --names
-dotctl encrypted backup
-dotctl encrypted backup --execute
+dotctl advanced encrypted configure --store /path/to/cloud/SealedSettings --identity /local/secure/identity.txt --recipient age1... --device machine-a --ssh --rclone --settings /local/approved/private
+dotctl advanced encrypted preview --names
+dotctl advanced encrypted backup
+dotctl advanced encrypted backup --execute
 ~~~
 
 Configure deliberately approves only selected scopes. The default preview and backup without execute do not publish. Preview names are optional and local; do not share them if they identify sensitive settings. The encrypted payload is the entire selected snapshot, not just its secret files:
@@ -25,27 +25,27 @@ Configure deliberately approves only selected scopes. The default preview and ba
 
 | Command | Meaning |
 |---|---|
-| dotctl encrypted status | Verify the encrypted head and report the local baseline, device IDs and selected scopes. |
-| dotctl encrypted preview [--names] | Read the approved scope and show what the next backup would capture; no store writes. |
-| dotctl encrypted backup --execute | Publish a locally verified encrypted snapshot if the pinned head matches. No live apply. |
+| dotctl advanced encrypted status | Verify the encrypted head and report the local baseline, device IDs and selected scopes. |
+| dotctl advanced encrypted preview [--names] | Read the approved scope and show what the next backup would capture; no store writes. |
+| dotctl advanced encrypted backup --execute | Publish a locally verified encrypted snapshot if the pinned head matches. No live apply. |
 | dotctl sync | On an enrolled device, run one encrypted backup; otherwise retain the established legacy sync cycle. |
-| dotctl encrypted restore --destination NEW_PATH | Preview restoration into a new owner-only local directory; add --execute to extract. |
+| dotctl advanced encrypted restore --destination NEW_PATH | Preview restoration into a new owner-only local directory; add --execute to extract. |
 | dotctl backup / dotctl restore | Legacy local snapshots of a private source; not encrypted cloud backup/restore. |
 
 To restore on a new device, configure it against the same store with the separately recovered identity and a **new** device ID. Restore shared settings and explicitly pick an old device with --device machine-a only if you intend to recover that device's credentials. You can choose an older verified --revision. Create an owner-only local parent first; use a fresh destination outside any Git checkout, cloud folder, settings root, or live SSH directory. A destination with .restore-incomplete was interrupted: do not apply it. Inspect the shared/ and device/ trees and then separately reconcile or import the files you want. Imported legacy `secrets/` and RPool crypt artifacts remain encrypted inside the backup but are not exported by default; use `--legacy-secrets` to stage them separately under `legacy/`. The command never replaces live settings or automatically installs SSH keys. Review transferred SSH config directives before using them.
 
-A new writer or a writer behind the cloud head cannot publish until you inspect the newer snapshot, reconcile shared edits locally, and explicitly run dotctl encrypted adopt --head REVISION. On a filesystem cloud client, separate machines may publish concurrent immutable revisions while offline; no server-side lock is assumed. Once visible together, divergent or missing ancestry blocks further writes. Keep all versions and reconcile manually into a separately reviewed new store; do not delete an apparent competitor to make a write succeed. An already-enrolled device detects a cloud view missing its pinned revision. A brand-new recovery device cannot detect replay without a separately saved trusted revision. Save a trusted revision ID with your offline recovery plan.
+A new writer or a writer behind the cloud head cannot publish until you inspect the newer snapshot, reconcile shared edits locally, and explicitly run dotctl advanced encrypted adopt --head REVISION. On a filesystem cloud client, separate machines may publish concurrent immutable revisions while offline; no server-side lock is assumed. Once visible together, divergent or missing ancestry blocks further writes. Keep all versions and reconcile manually into a separately reviewed new store; do not delete an apparent competitor to make a write succeed. An already-enrolled device detects a cloud view missing its pinned revision. A brand-new recovery device cannot detect replay without a separately saved trusted revision. Save a trusted revision ID with your offline recovery plan.
 
 ## Machine-local project paths
 
 Use `dotctl config local work-folder default --set /absolute/local/project-root` to set the default for `newproj`, or replace `default` with a named folder for lookup. These values live under `local.work_folders` in the existing machine `~/.config/dotfiles/config.nuon`. `dotctl config local` still edits the existing Nushell `local.nu`; it is not a second work-folder store. A local named value wins over the same name in an optional shared `INITIAL_SETUP_WORK_FOLDERS` JSON environment string. An explicit `newproj --path` remains an invocation override. With neither a configured default nor `--path`, `newproj` still uses the current directory. Work-folder paths, recognized local config files and their chezmoi source forms are not included in encrypted discovery, cloud payloads or staged restore. The existing machine configuration rollback excludes `config.local` and preserves the current local value on restore. No additional device backup is created.
 
-Scheduled backup is off by default. Only after a verified first backup, dotctl encrypted automation enable permits the existing upgraded worker to publish encrypted snapshots if its existing sync and auto_push settings are enabled. Disable with dotctl encrypted automation disable. No scheduler is installed by these commands; the existing worker must already run from a compatible checkout with Python and age on its PATH. Scheduled backup never pulls or applies settings. No plaintext diagnostic or fallback to legacy transport is used for scheduled encrypted backups.
+Scheduled backup is off by default. Only after a verified first backup, dotctl advanced encrypted automation enable permits the existing upgraded worker to publish encrypted snapshots if its existing sync and auto_push settings are enabled. Disable with dotctl advanced encrypted automation disable. No scheduler is installed by these commands; the existing worker must already run from a compatible checkout with Python and age on its PATH. Scheduled backup never pulls or applies settings. No plaintext diagnostic or fallback to legacy transport is used for scheduled encrypted backups.
 
 ## Migrate without modifying the old store
 
 1. Inventory and pause older clients and their jobs before migration. An older checkout cannot recognize the new marker. Never point older software at the new encrypted folder; use a separate folder and provider permissions where possible.
-2. Configure with the old managed private source explicitly selected, preferably from a verified local offline copy, and a **different** new cloud-client folder. Do not make the old source the new store. Run dotctl encrypted migrate (preview), then dotctl encrypted migrate --execute. The old source is read only; existing ciphertext inside it is nested inside the new whole-payload ciphertext.
+2. Configure with the old managed private source explicitly selected, preferably from a verified local offline copy, and a **different** new cloud-client folder. Do not make the old source the new store. Run dotctl advanced encrypted migrate (preview), then dotctl advanced encrypted migrate --execute. The old source is read only; existing ciphertext inside it is nested inside the new whole-payload ciphertext.
 3. Verify restoration in a private staging directory on a second device. If older provider copies and server-side versions contain plaintext, they remain unchanged; retention/removal and any real cutover require a distinct decision. Upgraded legacy setup sync and normal push/pull are blocked while sealed sync is configured. Keep the local enrollment marker: if the local policy is lost, the marker prevents a fallback to plaintext transport. Legacy local backup/restore and aliases remain for compatibility; old transports do not read the sealed format.
 
 ## Candidate limitations

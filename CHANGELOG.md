@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.27.1
+
+- Keep routine commands under `dotctl` and move optional and older tooling out of the default shell surface. `dotctl advanced` can still invoke the extended command set, and the core synchronization aliases remain compatible.
+- Keep PowerShell source bytes on LF across checkouts so Git installs and release archives match the same manifest.
+
+- Add one-time `dotctl config ssh --enable-auto` for the directory provider. Newly discovered supported private keys directly under this machine’s `~/.ssh` become local sync changes; the next eligible `dotctl sync` encrypts and verifies them into the existing `private/secrets/ssh/` store. Default off; no automatic overwrite of colliding key names, no key contents in diagnostics.
+
 ## 0.27.0
 
 Candidate — not published.

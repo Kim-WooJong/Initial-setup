@@ -11,7 +11,9 @@ use $SAFETY [manifest-hash]
 use $SUBPROCESS [run-command command-failure-message]
 use $CORE [machine-context]
 use $RPOOL [rpool-verify]
-use $SSH [ssh-keys-verify]
+use $SSH [ssh-keys-verify ssh-excluded-components]
+const TEXT_CASE = path self ./text-case.nu
+use $TEXT_CASE [text-lower]
 const PROTECTED = path self ./conflicts.nu
 use $PROTECTED [target-path]
 const ROOT = path self ../..
@@ -117,6 +119,9 @@ export def assess-latest [state: record source: path] {
     if $initial.action == 'legacy' {return ($initial | merge {head: $head components: $local})}
     let changed = ($initial.local | append $initial.cloud | uniq)
     let absent_keys = ($changed | where {|k| ($k | str starts-with 'ssh:') and ($local | get --optional $k) == null and ($head.components | get --optional $k) == null })
-    let same = (converged-components $source $changed | append $absent_keys | uniq)
+    let local_only_ssh = (ssh-excluded-components)
+    let skipped = ($changed | where {|k| ($k | text-lower) in $local_only_ssh })
+    let relevant = ($changed | where {|k| $k not-in $skipped })
+    let same = (converged-components $source $relevant | append $absent_keys | append $skipped | uniq)
     latest-plan $base $head $local $same | merge {head: $head components: $local}
 }

@@ -39,7 +39,7 @@ def validate-machine-config-record [value: record --allow-legacy] {
 }
 
 
-def read-machine-config [--allow-legacy] {
+export def read-machine-config [--allow-legacy] {
     let file = (machine-config-path)
     if not ($file | path exists) {
         error make {msg: ("Machine config not found: " + ($file | into string))}
